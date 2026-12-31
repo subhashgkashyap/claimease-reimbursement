@@ -1,13 +1,13 @@
 """Export every artifact of the ClaimEase scoped application as platform unload XML."""
 import sn, json, io, os, re, collections, urllib.parse, urllib.request
 
-SCOPE = 'b1cb0c6ac304d3100d60f8ddd4013149'
-REPO  = 'E:/Claude/claimease'
+SCOPE = os.environ.get('SN_SCOPE_SYS_ID', 'b1cb0c6ac304d3100d60f8ddd4013149')
+REPO  = os.environ.get('CLAIMEASE_REPO', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT   = os.path.join(REPO, 'export')
 
 def unload(table, query):
     """Fetch the platform's own unload XML for a filtered list."""
-    url = ('https://dev314379.service-now.com/' + table + '_list.do?XML&sysparm_query='
+    url = (sn.BASE + '/' + table + '_list.do?XML&sysparm_query='
            + urllib.parse.quote(query, safe=''))
     r = urllib.request.Request(url)
     r.add_header('Authorization', sn.auth())

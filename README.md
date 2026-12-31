@@ -7,7 +7,7 @@ identity-based, and status changes raise email notifications.
 
 - **Scope:** `x_2180676_claime_0`
 - **Version:** 1.0.0
-- **Exported from:** `dev314379.service-now.com` on 1 November 2026
+- **Exported:** 1 November 2026, from the instance it was developed on
 
 This repository exists so the application survives the loss of that instance. It holds the
 complete exported definition plus instructions for standing it up somewhere else.

@@ -1,7 +1,8 @@
 """Extract human-readable source for every scripted artifact in ClaimEase."""
 import sn, io, os, re
-SCOPE='b1cb0c6ac304d3100d60f8ddd4013149'
-SRC='E:/Claude/claimease/src'
+SCOPE=os.environ.get('SN_SCOPE_SYS_ID','b1cb0c6ac304d3100d60f8ddd4013149')
+SRC=os.path.join(os.environ.get('CLAIMEASE_REPO',
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),'src')
 
 def slug(s):
     s=re.sub(r'[^A-Za-z0-9]+','_',(s or 'unnamed')).strip('_')

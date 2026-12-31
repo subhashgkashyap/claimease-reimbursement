@@ -1,5 +1,14 @@
-import json,urllib.request,urllib.parse,re,io,base64
-BASE="https://dev314379.service-now.com"
+import json,urllib.request,urllib.parse,re,io,base64,os
+
+# The instance is taken from the environment so no hostname is baked into the
+# repository. Set it to the instance you are exporting from, e.g.
+#   PowerShell : $env:SN_INSTANCE = "https://dev123456.service-now.com"
+#   bash       : export SN_INSTANCE=https://dev123456.service-now.com
+BASE=(os.environ.get('SN_INSTANCE') or '').rstrip('/')
+if not BASE:
+    raise SystemExit('Set SN_INSTANCE to the instance base URL, e.g. https://dev123456.service-now.com')
+if not BASE.startswith('http'):
+    BASE='https://'+BASE
 _auth=None
 def auth():
     global _auth

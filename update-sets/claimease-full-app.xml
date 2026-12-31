@@ -4,7 +4,7 @@
 <application display_value="Global">global</application>
 <application_name>Global</application_name>
 <application_scope>global</application_scope>
-<description>Every exportable artifact of the ClaimEase scoped application (x_2180676_claime_0) taken from dev314379. Preview before committing; see INSTALL.md.</description>
+<description>Every exportable artifact of the ClaimEase scoped application (x_2180676_claime_0), exported from the source instance. Preview before committing; see INSTALL.md.</description>
 <is_default>false</is_default>
 <name>ClaimEase - full application v1.0.0</name>
 <release_date/>

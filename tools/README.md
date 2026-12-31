@@ -3,6 +3,24 @@
 The scripts that produced `export/`, `src/`, `manifest.json` and `update-sets/`. Run them to
 refresh this repository from a live instance.
 
+## Which instance
+
+No hostname is baked into this repository. `sn.py` reads the instance from the environment and
+exits immediately if it is unset:
+
+```powershell
+$env:SN_INSTANCE = "https://dev123456.service-now.com"
+```
+
+```bash
+export SN_INSTANCE=https://dev123456.service-now.com
+```
+
+Two optional variables: `SN_SCOPE_SYS_ID` overrides the scope being exported, and
+`CLAIMEASE_REPO` overrides where output is written. Both default sensibly — the scope to
+ClaimEase's own sys_id, the repo to the parent of this `tools/` directory — so neither normally
+needs setting.
+
 ## Credentials
 
 None of these scripts contain credentials, and none should. `sn.py` reads a **curl config file**
@@ -30,9 +48,10 @@ python export_src.py        # readable source -> src/
 python build_updateset.py   # -> update-sets/
 ```
 
-Set `REPO` at the top of each script to wherever the repository lives, and the scope sys_id in
-`export_app.py`. On Windows use a drive-qualified path (`E:/...`); a bare `/e/...` resolves against
-the current drive and silently writes somewhere else.
+Paths are derived from this `tools/` directory, so the scripts work wherever the repository is
+cloned. If you do override `CLAIMEASE_REPO` on Windows, give a drive-qualified path (`E:/...`): a
+bare `/e/...` resolves against the current drive and silently writes somewhere else, which is a
+mistake that already cost one export run.
 
 ## What the scripts do
 

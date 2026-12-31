@@ -6,7 +6,7 @@ re-encoded or lost on the way through.
 """
 import io, os, re, uuid, datetime
 
-REPO = 'E:/Claude/claimease'
+REPO = os.environ.get('CLAIMEASE_REPO', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXPORT = os.path.join(REPO, 'export')
 NOW = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
 
@@ -136,6 +136,6 @@ print('  (excluded by design: %s)' % ', '.join(sorted(EXCLUDE)))
 srcs = [(t, os.path.join(EXPORT, t + '.xml')) for t in present + extra]
 
 build(srcs, 'ClaimEase - full application v1.0.0',
-      'Every exportable artifact of the ClaimEase scoped application (x_2180676_claime_0) '
-      'taken from dev314379. Preview before committing; see INSTALL.md.',
+      'Every exportable artifact of the ClaimEase scoped application (x_2180676_claime_0), '
+      'exported from the source instance. Preview before committing; see INSTALL.md.',
       os.path.join(REPO, 'update-sets', 'claimease-full-app.xml'))
