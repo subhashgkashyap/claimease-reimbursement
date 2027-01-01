@@ -86,13 +86,20 @@
     var managerBefore = !isInsert && previous ? '' + (previous.getValue('manager_approval') || '') : ''
     if (managerNow !== managerBefore && decided.indexOf(managerNow) > -1) {
         current.setValue('manager_decision_on', now)
-        current.setValue('manager_decision_by', currentUser)
+        // Only stamp the session user when the caller has not already named
+        // the real approver. The approval flow runs as System, so stamping it
+        // unconditionally would overwrite the person who actually decided.
+        if (!current.getValue('manager_decision_by')) {
+            current.setValue('manager_decision_by', currentUser)
+        }
     }
 
     var financeNow = '' + (current.getValue('finance_approval') || '')
     var financeBefore = !isInsert && previous ? '' + (previous.getValue('finance_approval') || '') : ''
     if (financeNow !== financeBefore && decided.indexOf(financeNow) > -1) {
         current.setValue('finance_decision_on', now)
-        current.setValue('finance_decision_by', currentUser)
+        if (!current.getValue('finance_decision_by')) {
+            current.setValue('finance_decision_by', currentUser)
+        }
     }
 })()

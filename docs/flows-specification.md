@@ -195,3 +195,101 @@ running as **System user** satisfies it, so the documented
   persist on Save.
 - Publish is refused while any action output has no value assigned.
 - `sys_variable_value` rejects REST writes (403), so script text must be typed in the UI.
+
+---
+
+# The rebuild as it was actually built (dev395175, verified)
+
+The five flows below were rebuilt in Workflow Studio on dev395175 after the
+original instance was lost, and driven end to end with real claims. All five
+are `published`, `active`, `run_as = system`.
+
+## Main flow — ClaimEase - Reimbursement Approval Flow
+
+Trigger: Reimbursement Claim, Created or Updated, `approval_status=submitted`,
+Run Trigger *For each unique change*.
+
+```
+1  Action   ClaimEase - Resolve Approval Routing      claim <- trigger record
+2  If       eligible is True
+3  | If     parallel is True
+4  | |  Subflow  Request Parallel Approval             (manager + finance together)
+5  | Else
+6  | |  Subflow  Request Manager Approval              (manager alone)
+7  | Subflow  Record Approval Decision                 stage manager
+8  | If     step 7 Outcome = approved
+9  | |  If   parallel is False
+10 | |  |  Subflow  Request Finance Group Approval
+11 | |  Subflow  Record Approval Decision              stage finance
+```
+
+Stage parameters, as passed:
+
+| | manager stage | finance stage |
+|---|---|---|
+| `stage` / `stageLabel` | `manager` / Manager | `finance` / Finance |
+| `approverUsers` | routing `managerusers` | *(empty)* |
+| `approverGroup` | *(empty)* | routing `financegroup` |
+| `approvedStatus` | `pending_finance` | `approved` |
+| `rejectedStatus` | `rejected` | `rejected` |
+
+The real logic lives in two script includes, `ClaimEaseApprovalRouting` and
+`ClaimEaseApprovalDecision`, called from two custom actions. That is
+deliberate: script includes export cleanly, and flow internals are exactly
+what failed to survive the original export.
+
+## What the end-to-end test proved
+
+| Case | Result |
+|---|---|
+| 200 USD, sequential | manager asked alone; on approval → `pending_finance`, then Finance asked; on approval → `approved` |
+| 30 USD, parallel | manager + both Finance members asked at once; all approve → `approved` |
+| 300 USD, manager rejects | `rejected`, `rejection_reason` captured, Finance never asked |
+| Routing log | "routing SEQUENTIALLY at 105 USD" / "routing in PARALLEL at 40 USD" |
+
+Approver attribution and comments land on the claim per stage
+(`manager_decision_by`, `manager_comments`, and the Finance equivalents).
+
+## Four defects the test exposed, and their fixes
+
+1. **The claim table does not extend `task`**, so the native Ask For Approval
+   action records the claim in `document_id` / `source_table` and leaves
+   `sysapproval` empty. `_finishedApproval` now matches either.
+2. **A Reference input arrives as a GlideRecord**, not a sys_id, so
+   `claim.get(...)` threw `ScopedGlideRecord cannot be cast to
+   ScopedGlideElement`. `_sysId()` now accepts both.
+3. **The approval's `group` points at a `sysapproval_group` record**, not at
+   the `sys_user_group` the flow was given, so a group filter never matched.
+   The Finance stage now matches on the group's members.
+4. **`ClaimEase - Lifecycle Stamps` overwrote `*_decision_by` with the session
+   user**, which is `system` when the flow writes it, losing the real
+   approver. It now only stamps when the caller has not already named one.
+
+`comments` on an approval is a journal field: `getValue` returns the pending
+input, which is empty once written. `_journal()` reads the latest entry and
+strips its `<date> - <user> (Comments)` header.
+
+## Known gaps
+
+- In the parallel case, if the manager rejects, the outstanding Finance
+  approval is not cancelled.
+- The three approval subflows were published without their `approvalState`
+  output mapped. Nothing reads it — Record Approval Decision reads the
+  finished stage from `sysapproval_approver` — but it is unassigned.
+- The native action logs `Journal field 'approval_history' is not valid in
+  table 'x_2180676_claime_0_claim'`. Harmless; add the field to silence it.
+
+## NOT IN THIS REPOSITORY
+
+The export and update set here predate the rebuild. They do **not** contain:
+
+- `ClaimEaseApprovalRouting` and `ClaimEaseApprovalDecision`
+- the actions `ClaimEase - Resolve Approval Routing` and
+  `ClaimEase - Apply Approval Decision`
+- any of the five flows, or the record trigger
+
+A fresh instance built from this repository gets the application and the
+corrected business rules, but **no approval automation**. Re-export from
+dev395175 before relying on it, or link the app to source control from
+Studio, which is the supported path and the only one that captures flows
+properly.

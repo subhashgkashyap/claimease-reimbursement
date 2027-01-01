@@ -21829,14 +21829,14 @@ ClaimEaseValidator.prototype = {
     var managerBefore = !isInsert &amp;&amp; previous ? '' + (previous.getValue('manager_approval') || '') : ''
     if (managerNow !== managerBefore &amp;&amp; decided.indexOf(managerNow) &gt; -1) {
         current.setValue('manager_decision_on', now)
-        current.setValue('manager_decision_by', currentUser)
+        if (!current.getValue('manager_decision_by')) { current.setValue('manager_decision_by', currentUser) }
     }
 
     var financeNow = '' + (current.getValue('finance_approval') || '')
     var financeBefore = !isInsert &amp;&amp; previous ? '' + (previous.getValue('finance_approval') || '') : ''
     if (financeNow !== financeBefore &amp;&amp; decided.indexOf(financeNow) &gt; -1) {
         current.setValue('finance_decision_on', now)
-        current.setValue('finance_decision_by', currentUser)
+        if (!current.getValue('finance_decision_by')) { current.setValue('finance_decision_by', currentUser) }
     }
 })()
 ]]&gt;&lt;/script&gt;
