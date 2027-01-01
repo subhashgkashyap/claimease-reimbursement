@@ -193,3 +193,58 @@ correctly **Not Requested** on the sequential path.
 A first attempt at that test appeared to fail. It had not: the poll gives up
 after 15 seconds and the trigger came 25 seconds in. The fix was fine; the test
 was too slow.
+
+## "Waiting on you" - the navigation badge
+
+The ask was an indication in the navigation bar that approvals are waiting.
+Three routes exist and only the third survives contact with the platform.
+
+**Cloning the header menu widget does not work.** The badge markup already
+exists in the stock Header Menu widget, but each menu item is drawn by an
+`sp_ng_template` record (`menuTemplate`), and that table refuses inserts - 403
+over the Table API and a silent `insert()` of null from a background script in
+the application's own scope. A clone of the widget without its templates
+renders nothing, so pointing the portal at one breaks the whole navigation
+bar. The clone was deleted and the portal put back on the stock widget within
+the same minute.
+
+**Converting My approvals to a scripted item does not work either.** Every
+anchor in `menuTemplate` for a scripted item is guarded by
+`ng-if="item.scriptedItems.count > 0"`, so at zero the item disappears from the
+bar entirely - and the tab has to stay reachable when there is nothing waiting.
+
+**What works** is a second menu item, type Scripted List, order 410, sitting
+immediately after the permanent My approvals tab. It renders nothing at all
+when the count is zero and a counted badge when it is not, which is exactly
+the wanted behaviour, and it needs no change to a single stock record. Its
+script lives at `src/portal/menu/waiting_on_you.record_script.js`.
+
+Two details worth keeping:
+
+- **Count what you can show.** The first version counted with a
+  `GlideAggregate` and listed with a separate query that skipped approvals
+  whose claim had gone. Five such orphans existed on the instance at the time,
+  left behind by deleted test claims, three of them still `requested` - so
+  Bridget Knightly's badge would have read 2 above an empty dropdown. The
+  count and the list are now built in one pass that skips the same rows.
+- `sp_rectangle_menu_item`'s parent field is **`sp_rectangle_menu`**, not
+  `sp_instance_menu`. A query on the wrong name is not rejected; it is logged
+  as "Invalid query detected" and returns the entire table, which looks like a
+  successful listing of every menu item on the instance.
+
+## getByFormat belongs to GlideTime, not GlideDateTime
+
+The portal hero logged `TypeError: Cannot find function getByFormat` on every
+single page load. It was caught, so the page looked fine, and the only visible
+symptom was a year-to-date line that never appeared for anyone.
+
+Probing the scoped API settled which call was at fault rather than guessing:
+
+    new GlideDateTime().getByFormat('yyyy')           THROWS
+    new GlideDateTime().getYearLocalTime()            2027
+    new GlideDateTime().getLocalTime().getByFormat('HH')   11
+
+So `getByFormat` is a GlideTime method. The greeting, which calls it on
+`getLocalTime()`, was always correct and was left alone; only the year was
+wrong. Worth stating plainly, because the obvious reading of the error is that
+both calls are broken.
