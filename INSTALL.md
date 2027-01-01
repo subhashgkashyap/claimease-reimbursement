@@ -5,9 +5,9 @@
 > leaving the application running with **no approval automation**. The flows had to be rebuilt by
 > hand.
 >
-> **Install `claimease-app-v1.4.1.xml`, and `claimease-portal-header-menu.xml` alongside it.** The
+> **Install `claimease-app-v1.4.2.xml`, and `claimease-portal-header-menu.xml` alongside it.** The
 > application set is packaged by the platform's own Publish to Update Set, so the flows travel
-> inside the entry payloads. It has been loaded back into dev395175 as a check: all **459 of 459**
+> inside the entry payloads. It has been loaded back into dev395175 as a check: all **467 of 467**
 > entries imported and linked to the retrieved set, with the five flows, the theme, the stylesheet,
 > the My approvals page and widget, the Portal hero, the Reflect Approval Stage rule and the claim
 > form layout all present by name. That test import was deleted afterwards.
@@ -19,11 +19,11 @@
 > approval flow producing its approvals, it used to report "Not requested yet" and never corrected
 > itself. It now says the approval is being arranged, and re-reads until it settles.
 >
-> v1.4.1 puts the count of waiting approvals on the **My approvals** tab itself. v1.4.0 had drawn
+> v1.4.2 puts the count of waiting approvals on the **My approvals** tab itself. v1.4.0 had drawn
 > it as a second "Waiting on you" tab beside it, which did the same job twice; that tab is gone and
 > the set carries its deletion. The tab stays an ordinary link, with the number shown only when
 > approvals are actually waiting on whoever is looking. v1.4.0 also fixed a TypeError the portal
-> hero threw on every page load, which had cost it its year-to-date line. 459 entries.
+> hero threw on every page load, which had cost it its year-to-date line. 467 entries.
 
 Steps 4, 5 and 6 are not optional. They cover things that cannot be exported as application
 metadata, and skipping them leaves an application that looks installed but misbehaves — in step 4's
@@ -43,18 +43,18 @@ case, silently.
 ## 2. Import the application
 
 1. **System Update Sets → Retrieved Update Sets**
-2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.1.xml`**
+2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.2.xml`**
 3. Open the loaded set, **Preview Update Set**
 4. Resolve anything the preview reports, then **Commit Update Set**
 
-459 entries will load: the application record, 2 tables, 32 dictionary fields, 10 ACLs with 26 role
+467 entries will load: the application record, 2 tables, 32 dictionary fields, 10 ACLs with 26 role
 grants, 4 roles, 8 script includes, 9 business rules, **5 Flow Designer flows with their internals
 bundled into the entry payload**, 2 custom Flow actions, the Service Portal with its 4 pages and 5
 widgets, **the ClaimEase theme and the `claimease-portal` stylesheet**, the claim form layout
 (1 Form Sections + 6 Form Layout + 1 List Layout entry), 2 relationships, 4 choice lists, the record
 producer and its 6 variables, 12 notifications, and the 13 configuration properties.
 
-> **Use v1.4.1, not `claimease-full-app.xml`.** The older file was assembled by
+> **Use v1.4.2, not `claimease-full-app.xml`.** The older file was assembled by
 > `tools/build_updateset.py` from per-table exports. Flow internals are not reachable that way —
 > `sys_hub_step_instance` and friends are not listed under a scope — so installing it produced an
 > application with **no approval automation at all**. v1.1.0 was produced by the platform's own
