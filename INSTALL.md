@@ -5,25 +5,28 @@
 > leaving the application running with **no approval automation**. The flows had to be rebuilt by
 > hand.
 >
-> **Install `claimease-app-v1.4.2.xml`, and `claimease-portal-header-menu.xml` alongside it.** The
-> application set is packaged by the platform's own Publish to Update Set, so the flows travel
-> inside the entry payloads. It has been loaded back into dev395175 as a check: all **467 of 467**
-> entries imported and linked to the retrieved set, with the five flows, the theme, the stylesheet,
-> the My approvals page and widget, the Portal hero, the Reflect Approval Stage rule and the claim
-> form layout all present by name. That test import was deleted afterwards.
+> **Install `claimease-app-v1.4.3.xml`, with `claimease-global-rules.xml` and
+> `claimease-portal-header-menu.xml` alongside it.** The application set is packaged by the
+> platform's own Publish to Update Set, so the flows travel inside the entry payloads. It has been
+> loaded back into dev395175 as a check: all **468 of 468** entries imported and linked, with the
+> five flows, the twelve notifications, the Claim Details mail script, the Raise Claim Events and
+> Reflect Approval Stage rules, the My approvals page and widget and the Portal hero all present by
+> name. The global file imported the same way, 3 of 3. Both test imports were deleted afterwards.
 >
-> The second file carries one widget. It cannot travel inside the application set because it has to
-> live in the Global scope - see step 2b for why.
+> **All three files are required.** The two companions hold Global-scope records, which cannot
+> travel inside a scoped application set - see steps 2b and 3.
 >
-> v1.3.1 corrects the claim page: for the second or so between a claim being submitted and the
-> approval flow producing its approvals, it used to report "Not requested yet" and never corrected
-> itself. It now says the approval is being arranged, and re-reads until it settles.
+> What v1.4.3 adds: every notification now uses one design, a progress rail that reads the claim's
+> real approval state rather than a fixed picture of it, so a parallel-path claim, a rejection and
+> a duplicate each show what actually happened. See `docs/email-templates/APPLIED.md`.
 >
-> v1.4.2 puts the count of waiting approvals on the **My approvals** tab itself. v1.4.0 had drawn
-> it as a second "Waiting on you" tab beside it, which did the same job twice; that tab is gone and
-> the set carries its deletion. The tab stays an ordinary link, with the number shown only when
-> approvals are actually waiting on whoever is looking. v1.4.0 also fixed a TypeError the portal
-> hero threw on every page load, which had cost it its year-to-date line. 467 entries.
+> It also carries `ClaimEaseEventGuard`, a Global script include. The scope cannot read `sysevent`
+> - a scoped query returns zero rows with `canRead()` true - and without that read an employee is
+> thanked twice for one claim. **If you skip `claimease-global-rules.xml`, the application still
+> works but sends duplicate acknowledgements**, and writes a warning to the log saying so.
+>
+> Earlier versions, for context: v1.4.2 put the waiting-approval count on the My approvals tab;
+> v1.3.1 stopped the claim page reporting "Not requested yet" for the second after submission.
 
 Steps 4, 5 and 6 are not optional. They cover things that cannot be exported as application
 metadata, and skipping them leaves an application that looks installed but misbehaves — in step 4's
@@ -43,7 +46,7 @@ case, silently.
 ## 2. Import the application
 
 1. **System Update Sets → Retrieved Update Sets**
-2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.2.xml`**
+2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.3.xml`**
 3. Open the loaded set, **Preview Update Set**
 4. Resolve anything the preview reports, then **Commit Update Set**
 
@@ -54,7 +57,7 @@ widgets, **the ClaimEase theme and the `claimease-portal` stylesheet**, the clai
 (1 Form Sections + 6 Form Layout + 1 List Layout entry), 2 relationships, 4 choice lists, the record
 producer and its 6 variables, 12 notifications, and the 13 configuration properties.
 
-> **Use v1.4.2, not `claimease-full-app.xml`.** The older file was assembled by
+> **Use v1.4.3, not `claimease-full-app.xml`.** The older file was assembled by
 > `tools/build_updateset.py` from per-table exports. Flow internals are not reachable that way —
 > `sys_hub_step_instance` and friends are not listed under a scope — so installing it produced an
 > application with **no approval automation at all**. v1.1.0 was produced by the platform's own
@@ -96,21 +99,30 @@ navigation, then investigate; the badge is worth less than a working nav.
 
 ---
 
-## 3. Import the global business rules
+## 3. Import the global records — **required**
 
-Repeat step 2 with `update-sets/claimease-global-rules.xml`.
+Repeat step 2 with `update-sets/claimease-global-rules.xml`. Three records, all in the **global**
+scope, all therefore absent from the application export:
 
-These two rules are in the **global** scope and are therefore absent from the application export.
-Without them the receipt requirement is not enforced on any path except editing a draft, which is
-the original Defect 1:
-
-| Rule | Table | When | Order |
+| Record | Table | When | Order |
 |---|---|---|---|
 | `ClaimEase - Enforce Receipt On Submitted` | `x_2180676_claime_0_claim` | `async_always` | 2000 |
 | `ClaimEase - Restore Claim On Receipt` | `sys_attachment` | `after` insert | 2000 |
+| `ClaimEaseEventGuard` | script include | — | accessible from all scopes |
 
-The first uses `setWorkflow(false)` deliberately — its header comment explains why, and it is not a
-mistake to tidy up. Read it before changing it.
+Without the two rules the receipt requirement is not enforced on any path except editing a draft,
+which is the original Defect 1.
+
+Without the script include the application still runs, but **each employee is thanked twice for
+the same claim**. The guard exists because the ClaimEase scope cannot read `sysevent`: a scoped
+query returns zero rows with `canRead()` true — no error, just nothing — so the scope cannot tell
+whether it has already said something. The shim crosses that boundary and nothing else. It must
+keep **Accessible from: All application scopes**, or the caller falls back to a flag on the claim
+that the approval flow overwrites, and the duplicate returns. A warning in the log names it when
+that happens.
+
+`Enforce Receipt On Submitted` uses `setWorkflow(false)` deliberately — its header comment explains
+why, and it is not a mistake to tidy up. Read it before changing it.
 
 ---
 

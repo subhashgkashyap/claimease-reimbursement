@@ -25,15 +25,22 @@
  * pending_manager. What the employee is being told is that their claim is in
  * the approval process, so that is what is tested for.
  *
- * WHY THE FLAG, AND NOT previous
+ * TELLING THEM ONCE
  *
- * On this path previous is null on EVERY run, not just the first, so
- * "entered the process" read true twice and one claim was acknowledged
- * twice. The event log cannot settle it either: a scoped read of sysevent
- * returns zero rows even with canRead() true, which was measured rather than
- * assumed. So the claim carries the fact itself.
+ * Three things were tried before the event log. previous is null on EVERY
+ * async run on this path, not just the first, so it cannot tell a first run
+ * from a later one. A flag on the claim is rolled back by the approval flow,
+ * which holds a copy of the claim from the moment it started and writes it
+ * back stale - that produced a second email on CLM0001142 and CLM0001143. A
+ * scoped read of sysevent returns zero rows with canRead() true, so the log
+ * cannot be read from here directly.
+ *
+ * What works is the log read through a global shim, ClaimEaseEventGuard:
+ * nothing rewrites the event log. The claim flag is kept as a fallback for
+ * an instance where the global script include was not installed, where it is
+ * better to risk a duplicate than to send nothing.
  */
-(function executeRule(current, previous /*unreliable here: see header*/) {
+;(function executeRule(current, previous /*unreliable here: see header*/) {
     if (!current) {
         return;
     }
@@ -47,34 +54,83 @@
     var status = current.getValue('approval_status') + '';
 
     if (IN_PROCESS[status]) {
-        if (current.getValue('submission_acknowledged') + '' === 'true') {
-            return;
-        }
-        // The flag alone is not enough. The approval flow holds a copy of the
-        // claim from the moment it started, so when its decision script saves
-        // that copy the flag is quietly rolled back to false and this rule
-        // thanks the employee a second time - which is what happened on
-        // CLM0001142. A claim whose manager has already decided is plainly not
-        // newly submitted, so that is the second thing asked.
+        // A claim whose manager or Finance has decided is not newly submitted.
         if (SETTLED[current.getValue('manager_approval') + ''] ||
             SETTLED[current.getValue('finance_approval') + '']) {
             return;
         }
-        gs.eventQueue('x_2180676_claime_0.claim.submitted', current,
-            current.getValue('requested_for'), current.getValue('number'));
-        // Written back suppressed: this is bookkeeping about a message, not a
-        // change to the claim, and it must not start the rules again.
-        var mark = new GlideRecord('x_2180676_claime_0_claim');
-        if (mark.get(current.getUniqueValue())) {
-            mark.setValue('submission_acknowledged', true);
-            mark.setWorkflow(false);
-            mark.update();
-        }
+        raiseOnce('x_2180676_claime_0.claim.submitted', mark);
         return;
     }
 
-    if (status === 'duplicate' && !previous) {
-        gs.eventQueue('x_2180676_claime_0.claim.duplicate', current,
-            current.getValue('requested_for'), current.getValue('number'));
+    if (status === 'duplicate') {
+        raiseOnce('x_2180676_claime_0.claim.duplicate');
+    }
+
+    /**
+     * Raises an event for this claim exactly once, against two different
+     * races.
+     *
+     * The event log settles it for any run that starts after the first one
+     * has committed. It cannot settle two runs in the SAME second, which is
+     * the common case here: saving a claim and arming its approval are two
+     * updates milliseconds apart, each queues this rule, and neither can see
+     * the other's event row yet. That is not a guess - on CLM0001143 and
+     * CLM0001144 both events were logged at the same second, and the employee
+     * was thanked twice.
+     *
+     * So the log is checked first, and then the application's own mutex
+     * decides between runs that are genuinely concurrent. The owner token is
+     * per RUN, not per claim: ClaimEaseLock treats a repeat of the same token
+     * as re-entrant and lets it through, which is right for a nested update
+     * and exactly wrong here.
+     *
+     * The lock is deliberately not released. It expires on its own, and by
+     * the time it does the event row is committed, so the log guard takes
+     * over. Releasing it would reopen the same-second window.
+     */
+    function raiseOnce(eventName, afterwards) {
+        if (alreadyTold(eventName)) {
+            return;
+        }
+        var held = new ClaimEaseLock().acquire(
+            'notice:' + current.getUniqueValue() + ':' + eventName,
+            gs.generateGUID(),
+            60,
+            'Telling the employee about ' + current.getValue('number') + ' once.');
+        if (!held.acquired) {
+            gs.info('[ClaimEase] ' + current.getValue('number') + ': another run is already raising ' +
+                eventName + ', standing down.');
+            return;
+        }
+        gs.eventQueue(eventName, current, current.getValue('requested_for'),
+            current.getValue('number'));
+        if (afterwards) {
+            afterwards();
+        }
+    }
+
+    /**
+     * Has this already been said? The event log first, because nothing
+     * rewrites it; the claim's own flag only if the global shim is missing.
+     */
+    function alreadyTold(eventName) {
+        try {
+            return new global.ClaimEaseEventGuard().alreadyRaised(eventName, current.getUniqueValue());
+        } catch (noShim) {
+            gs.warn('[ClaimEase] ClaimEaseEventGuard is not installed (' + noShim +
+                '), falling back to the claim flag, which the approval flow can roll back.');
+            return (current.getValue('submission_acknowledged') + '') === 'true';
+        }
+    }
+
+    /** Best effort only: the flow can roll this back. The log is the record. */
+    function mark() {
+        var claim = new GlideRecord('x_2180676_claime_0_claim');
+        if (claim.get(current.getUniqueValue())) {
+            claim.setValue('submission_acknowledged', true);
+            claim.setWorkflow(false);
+            claim.update();
+        }
     }
 })(current, previous);

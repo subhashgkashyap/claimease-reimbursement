@@ -50,19 +50,18 @@ src/                        Human-readable source, for review and diffs (48 file
   script_includes/          ClaimEaseValidator, ClaimEaseCurrency, ClaimEaseDuplicateCheck, ...
   business_rules_scoped/    The 8 rules on the claim table
   business_rules_global/    The 2 rules that live outside the scope
+  script_includes_global/   ClaimEaseEventGuard, which reads the event log for the scope
   record_producer/          "Submit a Reimbursement Claim" server script
   catalog_client_scripts/   Portal-side scripts
   notifications/            Email notification bodies
   portal_widgets/           Service Portal widget script/client/template/css
   mail_scripts/
 update-sets/
-  claimease-app-v1.4.2.xml  467 entries: the whole scoped application, flows and portal  <- install this
+  claimease-app-v1.4.3.xml  468 entries: the whole scoped application, flows and portal  <- install this
+  claimease-global-rules.xml  3 entries: the Global-scope rules and event guard  <- and this
   claimease-portal-header-menu.xml  1 entry: the Global-scope nav widget     <- and this
-  claimease-app-v1.4.0.xml  456 entries: superseded by v1.4.2
-  claimease-app-v1.3.1.xml  453 entries: superseded by v1.4.0
   claimease-app-v1.1.0.xml  429 entries: superseded - same app without the portal design
   claimease-full-app.xml    804 entries, no working flows; kept for provenance
-  claimease-global-rules.xml  2 entries: the global business rules
 tools/                      The export scripts, so this repo can be refreshed
 manifest.json               Per-table expected vs exported counts
 ```
