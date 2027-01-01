@@ -1,35 +1,32 @@
 /**
  * ClaimEase - Reflect Approval Stage
  * ============================================================================
- * Table      sysapproval_approver
- * When       after insert, after update
- * Condition  current.source_table == 'x_2180676_claime_0_claim'
- * Order      100
- *
  * WHY THIS EXISTS
  *
  * The approval flow creates sysapproval_approver rows when it asks someone to
- * decide, but nothing wrote that fact back onto the claim. `manager_approval`
- * and `finance_approval` were only ever set by the Record Approval Decision
+ * decide, but nothing wrote that fact back onto the claim. manager_approval
+ * and finance_approval were only ever set by the Record Approval Decision
  * subflow, which runs when a STAGE COMPLETES - so a claim sat at
  * "Not Requested" on the portal while its manager already had the approval in
- * their queue, and on the parallel path it stayed that way even after the
- * manager had approved, because the stage was not finished until Finance
- * answered too.
+ * their queue.
  *
  * This rule makes the claim's own stage fields a reflection of the approval
- * records, which are the thing that is actually true.
+ * records, which are the thing that is actually true, and raises the event
+ * that tells the approver they have something waiting.
  *
  * WHAT IT WILL NOT DO
  *
- *   - It never downgrades a stage. Once a stage reads approved or rejected,
- *     Record Approval Decision owns it; this rule leaves it alone. That keeps
- *     the two from fighting over the same field, and means a Finance policy of
- *     "anyone approves" is still the subflow's call, not this rule's.
+ *   - It only ever moves a stage to "requested". Approved and rejected belong
+ *     to Record Approval Decision, which writes them without suppressing
+ *     business rules so the decision notifications fire. An earlier version of
+ *     this rule wrote those values too; because it writes with
+ *     setWorkflow(false) it consumed the change, the subflow's own update then
+ *     changed nothing, and "Manager Approved" / "Finance Approved" / "Claim
+ *     Fully Approved" were never sent. Do not widen stageField again without
+ *     moving those notifications onto events.
  *   - It never touches a claim in a terminal state, and never writes a
- *     terminal approval_status. Approving and rejecting stay with the flow.
- *   - It never writes decision_by, decision_on or comments. Who decided and
- *     what they said is recorded by the subflow from the approval record.
+ *     terminal approval_status.
+ *   - It never writes decision_by, decision_on or comments.
  *
  * The update runs with setWorkflow(false). It has to: Protect Approval Fields
  * allows manager_approval only to the recorded manager or an admin, and this
@@ -38,6 +35,11 @@
  * business rules here grants nobody anything: the only values written are
  * derived from approval records the platform itself created, and the rule can
  * only ever move a stage forward.
+ *
+ * Because the suppressed update also stops the notification engine, the two
+ * "approval requested" messages are raised here as events rather than left to
+ * a field-change condition. They are queued after the update, so a failure to
+ * save never produces a message about something that did not happen.
  */
 (function executeRule(current, previous /*null when async*/) {
     var CLAIMS = 'x_2180676_claime_0_claim';
@@ -69,6 +71,9 @@
     var managerId = claim.getValue('manager') + '';
     var managerStates = [];
     var financeStates = [];
+    // Who is actually being asked, so the event can name its recipients.
+    var managerAsked = [];
+    var financeAsked = [];
 
     var rows = new GlideRecord('sysapproval_approver');
     rows.addQuery('source_table', CLAIMS);
@@ -79,10 +84,17 @@
         if (IGNORED[state]) {
             continue;
         }
-        if (managerId && (rows.getValue('approver') + '') === managerId) {
+        var approver = rows.getValue('approver') + '';
+        if (managerId && approver === managerId) {
             managerStates.push(state);
+            if (state === 'requested' && approver) {
+                managerAsked.push(approver);
+            }
         } else {
             financeStates.push(state);
+            if (state === 'requested' && approver) {
+                financeAsked.push(approver);
+            }
         }
     }
 
@@ -92,6 +104,8 @@
         .toLowerCase();
 
     var changed = [];
+    var askedNow = { manager_approval: false, finance_approval: false };
+
     changed = changed.concat(stageField(claim, 'manager_approval', roll(managerStates, 'everyone')));
     changed = changed.concat(stageField(claim, 'finance_approval', roll(financeStates, financePolicy)));
 
@@ -119,6 +133,63 @@
     claim.setWorkflow(false);
     claim.update();
     gs.info('[ClaimEase] Stage reflected on ' + claim.getValue('number') + ': ' + changed.join(', '));
+
+    // Only now, with the claim saved, tell the approvers who have been asked.
+    tellStage('manager_approval', 'x_2180676_claime_0.mgr.approval.request', managerAsked);
+    tellStage('finance_approval', 'x_2180676_claime_0.fin.approval.request', financeAsked);
+
+    /**
+     * Tells a stage's approvers they have been asked - once per stage.
+     *
+     * Two things had to be got right here, both found by watching real mail
+     * rather than by reading the code.
+     *
+     * One message, not one per approver. The notification engine collapses
+     * sends for the same notification and record, so firing the event once
+     * per approval row produced a single email to whichever approver the
+     * engine resolved first; the other Finance approver heard nothing.
+     *
+     * Recipients come from the approval GROUP, not from the rows this rule
+     * can see. The stage field moves on the FIRST row of a stage, and on a
+     * two-approver Finance stage the second row does not exist yet, so the
+     * rows give an incomplete list. The group on the row is the thing that
+     * was actually asked.
+     */
+    function tellStage(field, event, asked) {
+        if (!askedNow[field]) {
+            return;
+        }
+        var recipients = asked.slice();
+        var groupId = groupBehind();
+        if (groupId) {
+            var member = new GlideRecord('sys_user_grmember');
+            member.addQuery('group', groupId);
+            member.query();
+            while (member.next()) {
+                var uid = member.getValue('user') + '';
+                if (uid && recipients.indexOf(uid) === -1) {
+                    recipients.push(uid);
+                }
+            }
+        }
+        if (!recipients.length) {
+            return;
+        }
+        gs.eventQueue(event, claim, recipients.join(','), claim.getValue('number'));
+    }
+
+    /** The real user group behind this approval, where there is one. */
+    function groupBehind() {
+        var approvalGroup = current.getValue('group') + '';
+        if (!approvalGroup) {
+            return '';
+        }
+        var ag = new GlideRecord('sysapproval_group');
+        if (!ag.get(approvalGroup)) {
+            return '';
+        }
+        return ag.getValue('assignment_group') + '';
+    }
 
     /**
      * One stage's standing, read off its approval records.
@@ -156,15 +227,19 @@
     }
 
     /**
-     * Sets a stage field unless it is already settled or already correct.
-     * Returns a list so the caller can say what it did, or nothing.
+     * Sets a stage field to "requested", and to nothing else.
+     *
+     * Settled values are deliberately left to Record Approval Decision: this
+     * rule's update is suppressed, so writing them here would swallow the
+     * decision notifications. See the header.
      */
     function stageField(record, field, wanted) {
         var held = record.getValue(field) + '';
-        if (SETTLED[held] || held === wanted || wanted === 'not_requested') {
+        if (wanted !== 'requested' || SETTLED[held] || held === wanted) {
             return [];
         }
         record.setValue(field, wanted);
+        askedNow[field] = true;
         return [field + ': ' + held + ' -> ' + wanted];
     }
 })(current, previous);

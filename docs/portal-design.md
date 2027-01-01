@@ -360,3 +360,86 @@ simply absent. Switch the picker to ClaimEase (`PUT
 The dialog has its own fields, `app_version` and `update_set_description`,
 which are not the form's `sys_app.version`. Setting the form field does nothing
 to the dialog.
+
+## Why no ClaimEase notification ever arrived (v1.4.2)
+
+Twelve notifications shipped with the application from the start and not one
+of them had ever sent. Three separate causes, found by watching `sys_email`
+against real portal claims rather than by reading the records.
+
+### 1. Nothing raised the events
+
+Four notifications are event-driven - manager approval requested, finance
+approval requested, and the two support alerts - and nothing in the whole
+application ever called `gs.eventQueue`. A grep over `src/` and `export/`
+returned zero hits and `sysevent` held no ClaimEase rows. The notifications
+were complete and correct; they were simply never triggered.
+
+`ClaimEase - Raise Claim Events` now raises them.
+
+### 2. A record-condition notification cannot fire on the portal path
+
+`ClaimEase - Claim Submitted` and `ClaimEase - Claim Marked Duplicate` were
+conditions on the claim ("approval_status changes to submitted"). On
+`submit_producer` the platform hands synchronous business rules - and the
+notification engine with them - a **null record**, so there is nothing for a
+condition to read. A probe rule confirmed it: `Cannot convert null to an
+object` on that path, clean everywhere else.
+
+Both are now event-driven. An **async** rule is unaffected, because it runs
+after the transaction commits with the record re-read from the database, so
+that is where the events are raised from.
+
+**`generation_type` must be set as well.** Setting `event_name` on a
+notification is not enough: while `generation_type` stays `engine` the
+notification ignores the event entirely, with no error and no log line. This
+cost an hour, and was found only by diffing a working notification against a
+silent one field by field.
+
+### 3. The stage rule swallowed the decision notifications
+
+`Reflect Approval Stage` wrote `manager_approval`, `finance_approval` and
+`approval_status` with `setWorkflow(false)`, which suppresses the notification
+engine as well as business rules. It consumed the change first, so when the
+decision script later wrote the same value nothing changed and "Manager
+Approved" never evaluated. The rule now writes only `requested` - it reflects
+what is pending, and leaves settled values to the decision path.
+
+### Four traps underneath those
+
+**The engine collapses sends per notification and record.** Firing one event
+per approval row produced a single email, to whichever approver resolved
+first; the second Finance approver heard nothing. One event per stage,
+carrying every recipient in parm 1, is what works.
+
+**The stage field moves on the first row of a stage.** On a two-approver
+Finance stage the second row does not exist yet when the rule runs, so the
+rows are an incomplete list of who was asked. Recipients come from the
+approval group instead - `sysapproval_group.assignment_group` is the real
+`sys_user_group` behind it.
+
+**`previous` is null on every async run on this path, not just the first.** A
+probe logged `cur=pending_manager prev=NULL` on a later run, so an "entered the
+process" test passed twice and one claim was acknowledged twice. A scoped read
+of `sysevent` cannot settle it either: the query returns zero rows with
+`canRead()` true, which was measured rather than assumed. The claim carries a
+`submission_acknowledged` flag instead.
+
+**The flag alone is still not enough.** The approval flow holds a copy of the
+claim from the moment it started, so its decision script saves a stale record
+and rolls the flag back to false. The rule also checks whether a stage has
+already been decided - a claim whose manager has decided is plainly not newly
+submitted.
+
+### Mail delivery needs seeding, and fails silently without it
+
+Two things must be true of every recipient, and on a fresh instance neither
+reliably is. `sys_user.notification` must be `2`, and the user must own an
+active Email device in `cmn_notif_device`. The engine drops the recipient
+either way and says so only in `syslog`:
+
+- *excluded recipients because user's "Notification" setting is disabled*
+- *excluded recipients because user has no usable devices*
+
+On this instance **638 of 694 active users had no device at all**. Both are
+now seeded by `tools/seed_user_data.js`.

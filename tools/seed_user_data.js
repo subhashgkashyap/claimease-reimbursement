@@ -207,6 +207,67 @@ function grantRole() {
     return { granted: granted, already: already, failed: failed, skipped: skipped }
 }
 
+/**
+ * Makes sure each active user can actually be sent an email.
+ *
+ * Two things have to be true, and on a fresh instance neither reliably is.
+ *
+ * sys_user.notification must be 2 (Email). When it is not, the engine drops
+ * the recipient and logs "excluded recipients because user's Notification
+ * setting is disabled" - no error anywhere else.
+ *
+ * The user must also own an active Email device in cmn_notif_device. Without
+ * one the log reads "excluded recipients because user has no usable devices".
+ * On the instance this was written against, 638 of 694 active users had no
+ * device at all: every notification to them was silently dropped. That is not
+ * a ClaimEase fault, but ClaimEase is unusable without it, so it is seeded
+ * here with everything else.
+ */
+function enableMail() {
+    var out = { devices: 0, already: 0, prefs: 0, noEmail: [] }
+    var u = new GlideRecord('sys_user')
+    u.addQuery('active', true)
+    u.query()
+    while (u.next()) {
+        var email = u.getValue('email')
+        if (!email) {
+            out.noEmail.push(u.getValue('user_name'))
+            continue
+        }
+        if ((u.getValue('notification') + '') !== '2') {
+            if (!DRY_RUN) {
+                u.setValue('notification', '2')
+                u.setWorkflow(false)
+                u.update()
+            }
+            out.prefs++
+        }
+        var device = new GlideRecord('cmn_notif_device')
+        device.addQuery('user', u.getUniqueValue())
+        device.addQuery('type', 'Email')
+        device.addQuery('active', true)
+        device.setLimit(1)
+        device.query()
+        if (device.hasNext()) {
+            out.already++
+            continue
+        }
+        if (!DRY_RUN) {
+            var made = new GlideRecord('cmn_notif_device')
+            made.initialize()
+            made.setValue('user', u.getUniqueValue())
+            made.setValue('name', 'Primary email')
+            made.setValue('type', 'Email')
+            made.setValue('email_address', email)
+            made.setValue('primary_email', true)
+            made.setValue('active', true)
+            made.insert()
+        }
+        out.devices++
+    }
+    return out
+}
+
 function audit() {
     var lines = []
     lines.push('  active users                     ' + countOf('sys_user', 'active=true'))
@@ -270,6 +331,11 @@ if (!pool.ids.length) {
             (roles.failed.length ? '   FAILED ' + roles.failed.length + ' ' + some(roles.failed) : '') +
             (roles.skipped.length ? '   SKIPPED (no email or no manager) ' + roles.skipped.length + ' ' + some(roles.skipped) : ''))
     }
+
+    var mail = enableMail()
+    gs.print('email devices created: ' + mail.devices + '   already had one: ' + mail.already +
+        '   notification preference set: ' + mail.prefs +
+        (mail.noEmail.length ? '   NO EMAIL, skipped ' + mail.noEmail.length + ' ' + some(mail.noEmail) : ''))
 
     gs.print(DRY_RUN ? 'state now (unchanged - this was a dry run):' : 'state now:')
     var report = audit()
