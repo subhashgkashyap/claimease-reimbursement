@@ -1,0 +1,53 @@
+<div class="ce-approvals">
+  <header class="ce-appr-head">
+    <h1>Waiting on you</h1>
+    <p class="ce-appr-sub" ng-if="c.data.rows.length === 1">One claim needs your decision.</p>
+    <p class="ce-appr-sub" ng-if="c.data.rows.length > 1">{{c.data.rows.length}} claims need your decision.</p>
+  </header>
+
+  <div class="ce-appr-flash" ng-if="c.data.flash" role="status">{{c.data.flash}}</div>
+  <div class="ce-appr-problem" ng-if="c.data.error" role="alert">{{c.data.error}}</div>
+
+  <div class="ce-appr-clear" ng-if="!c.data.rows.length">
+    <p class="ce-appr-clear-line">Nothing is waiting on you.</p>
+    <p class="ce-appr-clear-note">Claims sent to you for approval appear here, along with any for
+      people who have delegated their approvals to you.</p>
+  </div>
+
+  <article class="ce-appr-card" ng-repeat="r in c.data.rows track by r.sysId">
+    <div class="ce-appr-top">
+      <a class="ce-appr-num" href="?id=x_2180676_claime_0_claimease_claim&amp;sys_id={{r.claimId}}">{{r.number}}</a>
+      <span class="ce-appr-amt">{{r.amount}}</span>
+    </div>
+
+    <p class="ce-appr-summary" ng-if="r.summary">{{r.summary}}</p>
+
+    <dl class="ce-appr-facts">
+      <dt>Claimed by</dt>
+      <dd>{{r.requestedFor}}</dd>
+      <dt>Category</dt>
+      <dd>{{r.category}}</dd>
+      <dt>Spent</dt>
+      <dd>{{r.expenseDate}}</dd>
+      <dt>Asked</dt>
+      <dd>{{r.asked}}</dd>
+    </dl>
+
+    <p class="ce-appr-why" ng-if="r.description">{{r.description}}</p>
+
+    <p class="ce-appr-role">{{r.stage}}<span ng-if="r.onBehalfOf">, for {{r.onBehalfOf}}</span></p>
+
+    <div class="ce-appr-act">
+      <label class="ce-appr-label" for="note-{{r.sysId}}">Note</label>
+      <textarea class="ce-appr-note" id="note-{{r.sysId}}" rows="2" ng-model="r.comment"
+                ng-disabled="r.busy" placeholder="Required if you reject"></textarea>
+      <div class="ce-appr-rowerr" ng-if="r.error">{{r.error}}</div>
+      <div class="ce-appr-btns">
+        <button type="button" class="ce-btn ce-btn-approve" ng-disabled="r.busy"
+                ng-click="c.decide(r, 'approve')">Approve</button>
+        <button type="button" class="ce-btn ce-btn-reject" ng-disabled="r.busy"
+                ng-click="c.decide(r, 'reject')">Reject</button>
+      </div>
+    </div>
+  </article>
+</div>

@@ -83,3 +83,56 @@ To close that, re-run **Publish to Update Set** from the ClaimEase application r
 the result as v1.2.0. `src/portal/claimease-portal.css` is a review copy of the stylesheet
 only — its CSS is byte-identical to the instance, verified by hashing both with comments
 stripped; the comment wording differs in two places.
+
+## My approvals (added after v1.2.0)
+
+A fourth page in the portal nav, for whoever has claims waiting on them.
+
+| Record | Table | sys_id |
+|---|---|---|
+| `ClaimEase - My approvals` widget | `sp_widget` | `1fddd34d4769171010b4cbb9316d43e2` |
+| `My approvals` page | `sp_page` | `8d6e53c147a9171010b4cbb9316d4360` |
+| nav item (order 400) | `sp_rectangle_menu_item` | `b96e53c147a9171010b4cbb9316d43b2` |
+| `ClaimEase - Reflect Approval Stage` | `sys_script` | `cf0d1f0147a9171010b4cbb9316d4342` |
+| `ClaimEase Approvals` relationship | `sys_relationship` | `0e9c1b4d4769171010b4cbb9316d438d` |
+
+The page shows approvals the signed-in person holds, plus any belonging to
+someone who has delegated approvals to them within an active window. Each card
+carries Approve and Reject buttons; a rejection needs a note, and the note is
+written to the approval as a journal entry with the delegate named if one acted.
+
+### What the build taught us
+
+**Portal navigation is `sp_instance_menu`, not `sp_rectangle_menu`.** The field
+on `sp_portal` is *named* `sp_rectangle_menu` but references `sp_instance_menu`.
+There is no `sp_rectangle_menu` table on this instance, and a scoped background
+script that queries it throws and rolls back the whole transaction silently.
+
+**Scoped background scripts cannot insert into the global portal tables.**
+`sp_page`, `sp_container`, `sp_row`, `sp_column`, `sp_instance` and
+`sp_rectangle_menu_item` all have `create_access: false`, so `insert()` returns
+`null` with no error. The REST Table API does the same inserts successfully.
+
+**`comments` on `sysapproval_approver` is a `journal_input`.** `setValue()` on
+one writes nothing at all - no entry, no error. It has to be assigned
+(`gr.comments = text`). A whole approval's worth of reasoning was lost to this
+before it was noticed: the decision recorded, the reason silently dropped.
+
+**A stage is only as settled as its policy.** The first version of the stage
+rule treated any rejection as settling the stage. Under the Finance
+`anyone approves` policy that is wrong twice over: one rejection does not settle
+a stage while somebody else could still say yes, and once a second approver has
+said yes the stage has carried regardless. The rule now reads
+`x_2180676_claime_0.finance_group_policy` rather than assuming.
+
+**`sys_ui_section` records alone do not make a multi-section form.** The claim
+form rendered only one section until `sys_ui_form_section` rows linked all four
+to `sys_ui_form` with positions. `sys_ui_section` has no `position` field.
+
+**`GlideCacheManager.flush()` from a background script is not enough for form
+layout changes.** Loading `/cache.do` is. Two layout fixes looked like failures
+until that was tried.
+
+**`sys_relationship.apply_to` and `query_from` are script fields, not table
+names.** They want `answer = (table_name == '...')` and `answer = '...'`. Set as
+plain table names they save without complaint and the related list never appears.
