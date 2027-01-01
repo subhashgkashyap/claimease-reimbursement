@@ -136,3 +136,23 @@ until that was tried.
 **`sys_relationship.apply_to` and `query_from` are script fields, not table
 names.** They want `answer = (table_name == '...')` and `answer = '...'`. Set as
 plain table names they save without complaint and the related list never appears.
+
+### Packaged in v1.3.0
+
+`update-sets/claimease-app-v1.3.0.xml`, 453 entries. Verified by loading it back into
+dev395175: 453 of 453 linked, with the My approvals page and widget, the Reflect Approval Stage
+rule, the ClaimEase Approvals relationship and the claim form layout all present by name. The
+test import was deleted afterwards.
+
+One thing worth knowing before the next repackage: `sys_ui_form_section` has **no `sys_scope`
+field at all**, so the rows linking the four sections to the form cannot be put in the
+application's scope. They travel anyway - Publish to Update Set emits them as a single
+`Form Sections` entry alongside six `Form Layout` entries. Worth checking rather than assuming,
+since an unscoped record is normally skipped.
+
+### Still not rendering
+
+The `ClaimEase Approvals` related list does not appear on the claim form. `apply_to` and
+`query_from` are now correct scripts rather than the plain table names they were first given,
+and the `sys_ui_related_list` row names it for the Default view, but the form shows no related
+list. It is harmless, and the same rows are visible in the Approvals list filtered by the claim.

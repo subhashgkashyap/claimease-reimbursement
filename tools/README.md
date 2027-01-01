@@ -111,5 +111,12 @@ entry's `<update_set>` (it points at a set that does not exist on the target) an
 `<remote_update_set>` explicitly. That last part matters: if the entries are not linked to the
 retrieved set, Preview finds nothing and the import quietly does nothing at all.
 
-Check the result by importing it somewhere and confirming the entry count matches. v1.2.0 was
-loaded back into its own source instance for exactly that: 439 of 439 linked.
+Check the result by importing it somewhere and confirming the entry count matches. Both v1.2.0 and
+v1.3.0 were loaded back into their own source instance for exactly that: 439 of 439 and 453 of 453
+linked, and both test imports were deleted afterwards.
+
+Pulling the published XML out of the browser is the awkward part: `export_update_set.do` answers
+page JavaScript with HTTP 200 and an empty body, and a blob download raises a save dialog. What
+works is gzip + base64 in the page, returned in chunks. Note that each tool result carries a short
+annotation appended to it, so slice each chunk to its exact expected length before concatenating -
+stripping non-base64 characters is not enough, because the annotation contains some.
