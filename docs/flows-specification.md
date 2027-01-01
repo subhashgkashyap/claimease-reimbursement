@@ -159,3 +159,39 @@ scope-filtered export never sees them: `sys_hub_step_instance`, `sys_hub_action_
 `sys_hub_category`, `sys_flow_record_trigger` and `sys_choice`. The first four cost the flows; the
 fifth cost every choice list in the application. Until `tools/export_app.py` collects these
 explicitly, a future restore will lose the same things again.
+
+---
+
+## Rebuild notes — what the new instance required
+
+Workflow Studio on dev395175 offers **no Script flow logic**: the Flow Logic list has
+If / Else / For Each / Do-until / Assign Subflow Outputs / Set Flow Variables / Try,
+and no script step. A script step *is* available inside **Action Designer**
+(Utilities → Script), so the decision logic lives in a custom action rather than
+directly in the subflow.
+
+### ClaimEase - Apply Approval Decision  *(custom action, published)*
+
+Same 8 inputs and 3 outputs as the `Record Approval Decision` subflow. Its single
+Script step calls the new script include and copies the result to the action outputs.
+
+The real logic is in **`ClaimEaseApprovalDecision`** (`src/script_includes/`), not in
+the action, deliberately: a script include exports cleanly, while flow internals are
+exactly what failed to survive the first export.
+
+### No session automation flag is needed
+
+`ClaimEaseValidator.canSetManagerApproval` allows the write when
+`isClaimEaseAdmin()` is true, and that resolves to `gs.hasRole('admin')`. A subflow
+running as **System user** satisfies it, so the documented
+`approval_automation` session-flag bypass is not required on this path.
+
+### Flow Designer storage quirks observed
+
+- `element` on `sys_hub_action_input` is immutable after insert — to rename an input,
+  delete the row and create a new one.
+- The **script body is only written on Publish**, not on Save; a reload before
+  publishing silently restores the placeholder. Data-pill bindings, by contrast,
+  persist on Save.
+- Publish is refused while any action output has no value assigned.
+- `sys_variable_value` rejects REST writes (403), so script text must be typed in the UI.
