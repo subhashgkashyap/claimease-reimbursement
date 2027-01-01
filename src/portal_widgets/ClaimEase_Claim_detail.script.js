@@ -61,6 +61,9 @@
     data.attachments = [];
     data.available = false;
     data.message = '';
+    // True while the claim is accepted but the approval flow has not yet
+    // produced its approvals. The client re-reads while this holds.
+    data.routingPending = false;
 
     // The sys_id may arrive from the URL or from the client; either way it is
     // only ever used as a sys_id, and ownership is checked below.
@@ -121,6 +124,23 @@
             finance_comments: claim.getValue('finance_comments') + '',
             duplicate_of: claim.getDisplayValue('duplicate_of') + ''
         };
+
+        // The approval flow runs after the submitting transaction commits, so
+        // for a second or two after submission the claim is genuinely
+        // "submitted" with nobody asked yet. Reporting "Not requested yet"
+        // there is wrong twice over: it reads as though nobody will be asked,
+        // and the page never corrected itself because nothing re-read it.
+        if (status === 'submitted' && managerStep === 'not_requested' && financeStep === 'not_requested') {
+            data.routingPending = true;
+            var arranging = gs.getMessage('Being arranged');
+            var arrangingHint = gs.getMessage('Just submitted - setting up the approval');
+            data.claim.managerApproval = arranging;
+            data.claim.managerApprovalClass = 'label-info';
+            data.claim.managerApprovalHint = arrangingHint;
+            data.claim.financeApproval = arranging;
+            data.claim.financeApprovalClass = 'label-info';
+            data.claim.financeApprovalHint = arrangingHint;
+        }
 
         // Normalise the "null" strings GlideRecord can hand back.
         tidy(data.claim, [

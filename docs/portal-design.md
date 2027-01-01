@@ -156,3 +156,40 @@ The `ClaimEase Approvals` related list does not appear on the claim form. `apply
 `query_from` are now correct scripts rather than the plain table names they were first given,
 and the `sys_ui_related_list` row names it for the Default view, but the form shows no related
 list. It is harmless, and the same rows are visible in the Approvals list filtered by the claim.
+
+## The stage that read "Not requested yet" (v1.3.1)
+
+The approval flow is triggered by the claim's own update and runs **after that
+transaction commits**. On a real submission the gap measured one second: claim
+created at 18:37:56, the approval and the stage stamp at 18:37:57.
+
+One second is enough. The record producer hands the employee straight to the
+claim page, which renders inside that gap, reads `manager_approval` as
+`not_requested`, and shows **"Not Requested / Not requested yet"**. Nothing
+ever re-read it, so the page kept saying that until the person reloaded - and
+the obvious reading of those words is that nobody will be asked at all.
+
+The record was never wrong. Checking the data first is what showed that: the
+business rule had fired correctly and the claim read `requested` /
+`pending_manager` with its manager holding the approval. The defect was
+entirely in what the page had captured and never refreshed.
+
+Two halves to the fix, both in `ClaimEase - Claim detail`:
+
+- **Server.** When the claim is `submitted` and neither step has been asked
+  yet, that is not "not requested" - it is *being arranged*. The widget now
+  sets `data.routingPending` and labels both steps **Being arranged / Just
+  submitted - setting up the approval**.
+- **Client.** While `routingPending` holds, the controller re-reads every 3
+  seconds, at most 5 times, and stops the moment the approvals exist. The page
+  settles on the truth on its own.
+
+Verified by putting a claim into exactly that state (submitted with
+`setWorkflow(false)`, so no approvals), loading the page - **Being arranged** -
+then triggering the real submission with the page still open. Within a few
+seconds it moved to **Requested / Waiting for a decision**, with Finance still
+correctly **Not Requested** on the sequential path.
+
+A first attempt at that test appeared to fail. It had not: the poll gives up
+after 15 seconds and the trigger came 25 seconds in. The fix was fine; the test
+was too slow.
