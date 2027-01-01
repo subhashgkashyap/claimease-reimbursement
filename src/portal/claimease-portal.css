@@ -1,0 +1,496 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+/* ============================================================================
+ * ClaimEase portal
+ *
+ * A reimbursement claim is a question about money: where is mine, and who is
+ * holding it up. So the amount and the approval stage are the two things this
+ * design makes loud, and everything else is kept quiet.
+ *
+ * Applied on top of Bootstrap 3 markup the widgets already emit - panels,
+ * labels, tables - so almost nothing here needs a template change.
+ * ==========================================================================*/
+
+:root {
+    --ce-ink: #15233B;
+    --ce-slate: #55647E;
+    --ce-mute: #8494A8;
+    --ce-paper: #F4F6FA;
+    --ce-surface: #FFFFFF;
+    --ce-line: #E3E8F0;
+    --ce-line-soft: #EDF1F7;
+    --ce-action: #2C4C8C;
+    --ce-action-dark: #1E3668;
+    --ce-action-soft: #EAF0FB;
+    --ce-wait: #8A5D00;
+    --ce-wait-bg: #FFF6E0;
+    --ce-wait-edge: #F0DFB4;
+    --ce-settled: #13654B;
+    --ce-settled-bg: #E4F2EC;
+    --ce-stop: #A1201A;
+    --ce-stop-bg: #FBEAE9;
+    --ce-radius: 12px;
+    --ce-radius-sm: 8px;
+    --ce-card-shadow: 0 1px 2px rgba(21, 35, 59, .05), 0 10px 28px -12px rgba(21, 35, 59, .18);
+}
+
+/* --- Foundations ---------------------------------------------------------*/
+
+body,
+.sp-page-root {
+    background: var(--ce-paper);
+    color: var(--ce-ink);
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+body {
+    font-size: 15px;
+    line-height: 1.55;
+}
+
+h1, h2, h3, h4, h5,
+.h1, .h2, .h3, .h4, .h5 {
+    color: var(--ce-ink);
+    font-family: inherit;
+    font-weight: 600;
+    letter-spacing: -.011em;
+}
+
+a {
+    color: var(--ce-action);
+    text-decoration: none;
+}
+
+a:hover,
+a:focus {
+    color: var(--ce-action-dark);
+    text-decoration: underline;
+}
+
+.text-muted {
+    color: var(--ce-slate);
+}
+
+/* Money, dates and counts line up under each other. */
+.claimease-amount,
+.claimease-count,
+td,
+th {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+}
+
+/* --- Navbar --------------------------------------------------------------*/
+
+.navbar,
+.navbar-default {
+    background: var(--ce-surface);
+    border: 0;
+    border-bottom: 1px solid var(--ce-line);
+    box-shadow: none;
+    margin-bottom: 0;
+}
+
+.navbar .navbar-brand,
+.navbar-default .navbar-brand {
+    color: var(--ce-ink);
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+}
+
+.navbar-default .navbar-toggle {
+    border-color: var(--ce-line);
+    border-radius: var(--ce-radius-sm);
+}
+
+.navbar-default .navbar-toggle .icon-bar {
+    background: var(--ce-slate);
+}
+
+.navbar-default .navbar-toggle:hover,
+.navbar-default .navbar-toggle:focus {
+    background: var(--ce-action-soft);
+}
+
+body > .sp-page-root {
+    padding-bottom: 48px;
+}
+
+/* --- Cards (Bootstrap panels) -------------------------------------------*/
+
+.panel,
+.panel-default {
+    background: var(--ce-surface);
+    border: 1px solid var(--ce-line);
+    border-radius: var(--ce-radius);
+    box-shadow: var(--ce-card-shadow);
+    margin-bottom: 20px;
+}
+
+/* The grey title bar is the single most dated thing on the page. Fold the
+   heading into the card instead of banding it. */
+.panel > .panel-heading,
+.panel-default > .panel-heading {
+    background: transparent;
+    border: 0;
+    border-radius: var(--ce-radius) var(--ce-radius) 0 0;
+    color: var(--ce-ink);
+    padding: 22px 26px 0 26px;
+}
+
+.panel-title {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -.015em;
+}
+
+.panel-body {
+    padding: 18px 26px 24px 26px;
+}
+
+.panel-footer {
+    background: transparent;
+    border-top: 1px solid var(--ce-line-soft);
+    border-radius: 0 0 var(--ce-radius) var(--ce-radius);
+    padding: 16px 26px;
+}
+
+/* --- Buttons -------------------------------------------------------------*/
+
+.btn {
+    border-radius: var(--ce-radius-sm);
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0;
+    padding: 10px 18px;
+    transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+}
+
+.btn-primary {
+    background: var(--ce-action);
+    border-color: var(--ce-action);
+    color: #FFFFFF;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary:active:focus {
+    background: var(--ce-action-dark);
+    border-color: var(--ce-action-dark);
+    color: #FFFFFF;
+}
+
+.btn-default {
+    background: var(--ce-surface);
+    border-color: var(--ce-line);
+    color: var(--ce-ink);
+}
+
+.btn-default:hover,
+.btn-default:focus {
+    background: var(--ce-action-soft);
+    border-color: #C9D6EC;
+    color: var(--ce-action-dark);
+}
+
+.btn-link {
+    color: var(--ce-action);
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.btn:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--ce-action);
+    outline-offset: 2px;
+}
+
+/* --- Forms ---------------------------------------------------------------*/
+
+.form-control {
+    background: var(--ce-surface);
+    border: 1px solid var(--ce-line);
+    border-radius: var(--ce-radius-sm);
+    box-shadow: none;
+    color: var(--ce-ink);
+    font-size: 15px;
+    height: auto;
+    padding: 9px 12px;
+}
+
+.form-control:focus {
+    border-color: var(--ce-action);
+    box-shadow: 0 0 0 3px rgba(44, 76, 140, .14);
+}
+
+.form-group > label,
+.control-label {
+    color: var(--ce-slate);
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 5px;
+}
+
+/* --- Status chips (Bootstrap labels) ------------------------------------*/
+
+.label {
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.3;
+    padding: 4px 11px;
+    white-space: nowrap;
+}
+
+.label-default {
+    background: #EEF1F6;
+    color: var(--ce-slate);
+}
+
+.label-primary,
+.label-info {
+    background: var(--ce-action-soft);
+    color: var(--ce-action-dark);
+}
+
+.label-warning {
+    background: var(--ce-wait-bg);
+    color: var(--ce-wait);
+}
+
+.label-success {
+    background: var(--ce-settled-bg);
+    color: var(--ce-settled);
+}
+
+.label-danger {
+    background: var(--ce-stop-bg);
+    color: var(--ce-stop);
+}
+
+/* --- The claims ledger ---------------------------------------------------*/
+
+.claimease-table.table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.claimease-table.table > thead > tr > th {
+    background: transparent;
+    border-bottom: 1px solid var(--ce-line);
+    color: var(--ce-mute);
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: .01em;
+    padding: 10px 14px;
+    white-space: nowrap;
+}
+
+/* Striping fights the status colours. Rule the rows instead. */
+.claimease-table.table > tbody > tr > td,
+.claimease-table.table > tbody > tr > th {
+    background: transparent;
+    border-top: 0;
+    border-bottom: 1px solid var(--ce-line-soft);
+    padding: 16px 14px;
+}
+
+.claimease-table.table > tbody > tr:last-child > td,
+.claimease-table.table > tbody > tr:last-child > th {
+    border-bottom: 0;
+}
+
+.claimease-table.table > tbody > tr:hover > td,
+.claimease-table.table > tbody > tr:hover > th {
+    background: #FAFBFD;
+}
+
+.claimease-table tbody th a {
+    font-weight: 600;
+}
+
+.claimease-my-claims .claimease-summary {
+    color: var(--ce-slate);
+    font-size: 13.5px;
+    margin-top: 2px;
+    max-width: 34ch;
+}
+
+/* The amount is the number people came to see. */
+.claimease-table .claimease-amount {
+    color: var(--ce-ink);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: right;
+}
+
+.claimease-table > thead > tr > th:nth-child(3) {
+    text-align: right;
+}
+
+.claimease-my-claims .claimease-flags {
+    font-size: 12.5px;
+    margin-top: 6px;
+}
+
+.claimease-my-claims .claimease-flags .text-danger {
+    color: var(--ce-stop);
+}
+
+/* --- The approval track --------------------------------------------------*
+ * Two stages, drawn as a track rather than two loose chips, so the handover
+ * from manager to finance is visible at a glance. This is the one place the
+ * design raises its voice.
+ * ------------------------------------------------------------------------*/
+
+.claimease-my-claims .claimease-progress {
+    display: flex;
+    gap: 0;
+    align-items: flex-start;
+}
+
+.claimease-my-claims .claimease-progress .claimease-step {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 0;
+    padding-right: 18px;
+    position: relative;
+}
+
+/* the rule joining manager to finance */
+.claimease-my-claims .claimease-progress .claimease-step:first-child::after {
+    background: var(--ce-line);
+    content: '';
+    height: 1px;
+    left: calc(100% - 15px);
+    position: absolute;
+    top: 26px;
+    width: 12px;
+}
+
+.claimease-my-claims .claimease-progress .claimease-step:last-child {
+    padding-right: 0;
+}
+
+.claimease-my-claims .claimease-progress .claimease-step-label {
+    color: var(--ce-mute);
+    font-size: 11.5px;
+    font-weight: 500;
+    min-width: 0;
+}
+
+/* --- Filters -------------------------------------------------------------*/
+
+.claimease-my-claims .claimease-filters {
+    border-bottom: 1px solid var(--ce-line-soft);
+    padding-bottom: 6px;
+}
+
+.claimease-my-claims .claimease-filter-actions {
+    margin-bottom: 0;
+    padding-top: 4px;
+}
+
+/* --- Landing card --------------------------------------------------------*/
+
+.claimease-actions .claimease-lead {
+    color: var(--ce-slate);
+    font-size: 17px;
+    line-height: 1.5;
+    margin-bottom: 22px;
+    max-width: 62ch;
+}
+
+.claimease-actions .claimease-action-row {
+    margin-bottom: 4px;
+}
+
+.claimease-actions .claimease-action {
+    margin-bottom: 10px;
+    padding: 12px 20px;
+}
+
+.claimease-actions .claimease-action i {
+    margin-right: 8px;
+    opacity: .85;
+}
+
+/* The tips are reference, not instructions to read now: quiet them down and
+   let them sit in two columns on a wide screen. */
+.claimease-actions .claimease-tips {
+    border-top: 1px solid var(--ce-line-soft);
+    color: var(--ce-slate);
+    font-size: 13.5px;
+    list-style: none;
+    margin: 20px 0 0 0;
+    padding: 18px 0 0 0;
+}
+
+.claimease-actions .claimease-tips li {
+    margin-bottom: 9px;
+    padding-left: 20px;
+    position: relative;
+}
+
+.claimease-actions .claimease-tips li::before {
+    background: var(--ce-line);
+    border-radius: 50%;
+    content: '';
+    height: 5px;
+    left: 4px;
+    position: absolute;
+    top: 9px;
+    width: 5px;
+}
+
+@media (min-width: 768px) {
+    .claimease-actions .claimease-tips {
+        columns: 2;
+        column-gap: 36px;
+    }
+
+    .claimease-actions .claimease-tips li {
+        break-inside: avoid;
+    }
+}
+
+/* --- Empty states --------------------------------------------------------*/
+
+.claimease-my-claims .panel-body.text-center .fa-inbox {
+    color: #C8D2E2;
+    margin-bottom: 12px;
+}
+
+.claimease-my-claims .panel-body.text-center p {
+    color: var(--ce-slate);
+    margin-bottom: 18px;
+}
+
+/* --- Stock list widget on the home page ---------------------------------*/
+
+.panel .list-group-item {
+    border-color: var(--ce-line-soft);
+    padding: 14px 26px;
+}
+
+.panel .list-group-item:first-child {
+    border-top: 1px solid var(--ce-line-soft);
+}
+
+/* --- Motion ---------------------------------------------------------------*/
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        animation-duration: .001ms;
+        transition-duration: .001ms;
+    }
+}
