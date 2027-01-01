@@ -5,10 +5,16 @@
 > leaving the application running with **no approval automation**. The flows had to be rebuilt by
 > hand.
 >
-> `claimease-app-v1.1.0.xml` replaces it and is packaged by the platform itself, so the flows
-> travel inside the entry payloads. Its contents are verified; **it has not yet been imported
-> anywhere**. Treat the first install as a rehearsal on a throwaway PDI, and **Preview before you
-> Commit** — a preview reporting `sys_hub_*` problems is the symptom that sank v1.0.0.
+> **Install `claimease-app-v1.2.0.xml`.** It is packaged by the platform's own Publish to Update
+> Set, so the flows travel inside the entry payloads, and it adds the restyled portal. It has been
+> loaded back into dev395175 as a check: all **439 of 439** entries imported and linked to the
+> retrieved set, with the five flows, the theme, the stylesheet and the hero widget present by
+> name. That test import was deleted afterwards.
+>
+> What is still **unproven** is a commit onto a *clean* instance — the check above loads and
+> enumerates the entries, it does not apply them. Treat the first real install as a rehearsal on a
+> throwaway PDI, and **Preview before you Commit**; a preview reporting `sys_hub_*` problems is the
+> symptom that sank v1.0.0.
 
 Steps 4, 5 and 6 are not optional. They cover things that cannot be exported as application
 metadata, and skipping them leaves an application that looks installed but misbehaves — in step 4's
@@ -28,16 +34,17 @@ case, silently.
 ## 2. Import the application
 
 1. **System Update Sets → Retrieved Update Sets**
-2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.1.0.xml`**
+2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.2.0.xml`**
 3. Open the loaded set, **Preview Update Set**
 4. Resolve anything the preview reports, then **Commit Update Set**
 
-429 entries will load: the application record, 2 tables, 32 dictionary fields, 10 ACLs with 26 role
+439 entries will load: the application record, 2 tables, 32 dictionary fields, 10 ACLs with 26 role
 grants, 4 roles, 8 script includes, 8 business rules, **5 Flow Designer flows with their internals
-bundled into the entry payload**, 2 custom Flow actions, the Service Portal and its 3 widgets, the
-record producer and its 6 variables, 12 notifications, and the 13 configuration properties.
+bundled into the entry payload**, 2 custom Flow actions, the Service Portal with its 3 pages and 4
+widgets, **the ClaimEase theme and the `claimease-portal` stylesheet**, the record producer and its
+6 variables, 12 notifications, and the 13 configuration properties.
 
-> **Use v1.1.0, not `claimease-full-app.xml`.** The older file was assembled by
+> **Use v1.2.0, not `claimease-full-app.xml`.** The older file was assembled by
 > `tools/build_updateset.py` from per-table exports. Flow internals are not reachable that way —
 > `sys_hub_step_instance` and friends are not listed under a scope — so installing it produced an
 > application with **no approval automation at all**. v1.1.0 was produced by the platform's own

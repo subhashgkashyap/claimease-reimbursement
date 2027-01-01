@@ -90,3 +90,26 @@ Two traps it documents in place, both found by running it rather than by reading
 `x_2180676_claime_0_claim_lock.lock_key` therefore has to be recreated by hand, and it is
 load-bearing — see step 4 of [INSTALL.md](../INSTALL.md). `export/sys_index.json` is an empty
 placeholder recording that the attempt was made and refused, rather than that no indexes exist.
+
+## Packaging the app for another instance
+
+Package a scoped application with the platform's own **Publish to Update Set** (on the
+`sys_app` record, Related Links). Never hand-assemble one from per-table exports - see
+`../docs/flows-specification.md` for what that cost the first time.
+
+`wrap_published_set.py` exists only because the last step of that route is unavailable from a
+browser. ServiceNow's `export_update_set.do` processor answers page JavaScript with HTTP 200 and
+an empty body, so the file has to be built from the entry list instead:
+
+    # in the instance, with the published set's sys_id
+    /sys_update_xml_list.do?XML&sysparm_query=update_set=<sys_id>
+
+    python tools/wrap_published_set.py list.xml out.xml "Name" "Description"
+
+It wraps the entries in the `<unload>` form that Import Update Set from XML accepts, blanks each
+entry's `<update_set>` (it points at a set that does not exist on the target) and writes
+`<remote_update_set>` explicitly. That last part matters: if the entries are not linked to the
+retrieved set, Preview finds nothing and the import quietly does nothing at all.
+
+Check the result by importing it somewhere and confirming the entry count matches. v1.2.0 was
+loaded back into its own source instance for exactly that: 439 of 439 linked.
