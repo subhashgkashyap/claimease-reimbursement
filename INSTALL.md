@@ -5,7 +5,7 @@
 > leaving the application running with **no approval automation**. The flows had to be rebuilt by
 > hand.
 >
-> **Install `claimease-app-v1.3.1.xml`.** It is packaged by the platform's own Publish to Update
+> **Install `claimease-app-v1.4.0.xml`.** It is packaged by the platform's own Publish to Update
 > Set, so the flows travel inside the entry payloads. It has been loaded back into dev395175 as a
 > check: all **453 of 453** entries imported and linked to the retrieved set, with the five flows,
 > the theme, the stylesheet, the My approvals page and widget, the Reflect Approval Stage rule and
@@ -14,6 +14,11 @@
 > v1.3.1 corrects the claim page: for the second or so between a claim being submitted and the
 > approval flow producing its approvals, it used to report "Not requested yet" and never corrected
 > itself. It now says the approval is being arranged, and re-reads until it settles.
+>
+> v1.4.0 adds the "Waiting on you" badge to the portal navigation - it appears, with a count and a
+> list of the claims, only when approvals are actually waiting on the person looking - and fixes a
+> TypeError the portal hero threw on every page load, which cost it its year-to-date line. 456
+> entries, imported and checked the same way.
 >
 > What is still **unproven** is a commit onto a *clean* instance — the check above loads and
 > enumerates the entries, it does not apply them. Treat the first real install as a rehearsal on a
@@ -38,7 +43,7 @@ case, silently.
 ## 2. Import the application
 
 1. **System Update Sets → Retrieved Update Sets**
-2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.3.1.xml`**
+2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.0.xml`**
 3. Open the loaded set, **Preview Update Set**
 4. Resolve anything the preview reports, then **Commit Update Set**
 
@@ -49,7 +54,7 @@ widgets, **the ClaimEase theme and the `claimease-portal` stylesheet**, the clai
 (1 Form Sections + 6 Form Layout + 1 List Layout entry), 2 relationships, 4 choice lists, the record
 producer and its 6 variables, 12 notifications, and the 13 configuration properties.
 
-> **Use v1.3.1, not `claimease-full-app.xml`.** The older file was assembled by
+> **Use v1.4.0, not `claimease-full-app.xml`.** The older file was assembled by
 > `tools/build_updateset.py` from per-table exports. Flow internals are not reachable that way —
 > `sys_hub_step_instance` and friends are not listed under a scope — so installing it produced an
 > application with **no approval automation at all**. v1.1.0 was produced by the platform's own

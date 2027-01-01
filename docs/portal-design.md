@@ -248,3 +248,37 @@ So `getByFormat` is a GlideTime method. The greeting, which calls it on
 `getLocalTime()`, was always correct and was left alone; only the year was
 wrong. Worth stating plainly, because the obvious reading of the error is that
 both calls are broken.
+
+## Publishing v1.4.0: the dialog needs its form
+
+`publish_app_dialog.do` opens standalone and looks complete - version field,
+description, Publish button - and the button does nothing. Its `onSubmit`
+reads `g_form.validators.version` from the parent form and then calls
+`GlideAjax('com.snc.apps.AppsAjaxProcessor')`; with no parent form there is no
+validator and the call never lands. Nothing fails visibly: no error, no update
+set, and the application version stays where it was. That last detail is the
+reliable check - if `sys_app.version` has not moved, the publish did not run.
+
+The route that works is the classic form at `/sys_app.do?sys_id=<app>`, which
+carries `g_form` and the Related Link. The unified-navigation wrapper does not
+expose the link to the accessibility tree, so the link has to be located in the
+DOM and clicked by coordinate.
+
+### The DELETE entries are not a problem, but check them
+
+Publishing emits `DELETE` entries for records deleted during development. v1.4.0
+carried four: the abandoned `ClaimEase - Header Menu` clone, an `sp_instance`,
+and two `sys_ui_section` rows. Worth checking rather than assuming, because a
+DELETE of a form section would undo the admin-visibility fix. They target
+different sys_ids from the four sections the set inserts, so they remove only
+the sections discarded along the way - no-ops on a fresh instance.
+
+### Getting 2.4 MB off the instance
+
+`export_update_set.do` still answers page JavaScript with an empty body, so the
+file is still assembled from the entry list: gzip and base64 in the page, then
+across in six chunks. Each chunk arrives as a JSON-quoted string with the tool
+annotation appended after the closing quote, so slicing on the quote - not
+stripping non-base64 characters, which the annotation also contains - is what
+makes the reassembly exact. Both sizes matched to the character: 320,208
+base64 chars, 2,392,123 of XML, 456 records.
