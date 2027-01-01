@@ -70,6 +70,20 @@ is copied verbatim out of the unload XML into a `sys_update_xml` payload, wrappe
 structure first, flows last. `EXCLUDE` drops `sys_metadata_delete`, which records development
 history as DELETE instructions and has no place in an installer.
 
+## Seeding a new instance
+
+`seed_user_data.js` is the odd one out here: it does not export anything, it populates a freshly
+installed instance with the user data ClaimEase needs — emails, managers, and the `employee` role
+(see step 7 of [INSTALL.md](../INSTALL.md)). It is a **background script**, not a Python tool, and
+it needs the Global scope. Start with its `DRY_RUN` flag left at `true`.
+
+Two traps it documents in place, both found by running it rather than by reading it:
+
+- `GlideAggregate.groupBy('manager')` returns a grouped reference whose `getValue()` is unusable in
+  a background script. It yields an empty manager pool without an error.
+- server-side `getValue()` on a boolean returns `'1'`, while the REST API serializes the same field
+  as `'true'`. Comparing against `'true'` rejects every record and, again, fails silently.
+
 ## Known export gaps
 
 `sys_index` (5 records) refuses both XML export and REST reads. The unique index on

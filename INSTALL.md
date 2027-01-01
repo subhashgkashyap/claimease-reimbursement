@@ -148,9 +148,26 @@ For any employee expected to submit a claim:
 - `manager` must be set and point to an **active** user
 - the employee needs `x_2180676_claime_0.employee`
 
-Note that two platform service accounts normally cannot be given an email at all
-(`mms-service-account` is protected by a stock business rule, `playbook.automation_runner` by an
-ACL). Leave them out rather than fighting them.
+### Doing it in bulk
+
+`tools/seed_user_data.js` does all three for every active user on the instance. Paste it into
+**System Definition > Scripts - Background** with the application scope set to **Global** — a
+scoped run cannot write `sys_user_has_role` and cannot use `gs.print`. It ships with
+`DRY_RUN = true`, so the first run only reports what it would change; set that to `false` and run
+it again to apply. A second real run grants nothing, so it is safe to repeat.
+
+It builds the manager pool from the users who already manage somebody, and spreads the rest
+evenly across them. It never makes a user their own manager, and it does not grant the role to
+anyone whose email could not be set — an employee the application can never notify is worse than
+being one employee short. Those appear under `SKIPPED` in the output.
+
+The script was run on dev395175 against 694 active users: 63 emails filled, 645 managers assigned
+across 17 managers (37–39 reports each), 693 role grants, 0 failures.
+
+Note that some platform service accounts cannot be given an email at all. `mms-service-account` is
+protected by a stock business rule that aborts every write to it, on any instance. On the original
+instance `playbook.automation_runner` was blocked by an ACL as well, though a background script
+running as admin updates it without trouble. Leave whatever refuses out rather than fighting it.
 
 ---
 
