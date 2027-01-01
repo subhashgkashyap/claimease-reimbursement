@@ -5,25 +5,25 @@
 > leaving the application running with **no approval automation**. The flows had to be rebuilt by
 > hand.
 >
-> **Install `claimease-app-v1.4.0.xml`.** It is packaged by the platform's own Publish to Update
-> Set, so the flows travel inside the entry payloads. It has been loaded back into dev395175 as a
-> check: all **453 of 453** entries imported and linked to the retrieved set, with the five flows,
-> the theme, the stylesheet, the My approvals page and widget, the Reflect Approval Stage rule and
-> the claim form layout all present by name. That test import was deleted afterwards.
+> **Install `claimease-app-v1.4.1.xml`, and `claimease-portal-header-menu.xml` alongside it.** The
+> application set is packaged by the platform's own Publish to Update Set, so the flows travel
+> inside the entry payloads. It has been loaded back into dev395175 as a check: all **459 of 459**
+> entries imported and linked to the retrieved set, with the five flows, the theme, the stylesheet,
+> the My approvals page and widget, the Portal hero, the Reflect Approval Stage rule and the claim
+> form layout all present by name. That test import was deleted afterwards.
+>
+> The second file carries one widget. It cannot travel inside the application set because it has to
+> live in the Global scope - see step 2b for why.
 >
 > v1.3.1 corrects the claim page: for the second or so between a claim being submitted and the
 > approval flow producing its approvals, it used to report "Not requested yet" and never corrected
 > itself. It now says the approval is being arranged, and re-reads until it settles.
 >
-> v1.4.0 adds the "Waiting on you" badge to the portal navigation - it appears, with a count and a
-> list of the claims, only when approvals are actually waiting on the person looking - and fixes a
-> TypeError the portal hero threw on every page load, which cost it its year-to-date line. 456
-> entries, imported and checked the same way.
->
-> What is still **unproven** is a commit onto a *clean* instance — the check above loads and
-> enumerates the entries, it does not apply them. Treat the first real install as a rehearsal on a
-> throwaway PDI, and **Preview before you Commit**; a preview reporting `sys_hub_*` problems is the
-> symptom that sank v1.0.0.
+> v1.4.1 puts the count of waiting approvals on the **My approvals** tab itself. v1.4.0 had drawn
+> it as a second "Waiting on you" tab beside it, which did the same job twice; that tab is gone and
+> the set carries its deletion. The tab stays an ordinary link, with the number shown only when
+> approvals are actually waiting on whoever is looking. v1.4.0 also fixed a TypeError the portal
+> hero threw on every page load, which had cost it its year-to-date line. 459 entries.
 
 Steps 4, 5 and 6 are not optional. They cover things that cannot be exported as application
 metadata, and skipping them leaves an application that looks installed but misbehaves — in step 4's
@@ -43,18 +43,18 @@ case, silently.
 ## 2. Import the application
 
 1. **System Update Sets → Retrieved Update Sets**
-2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.0.xml`**
+2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.1.xml`**
 3. Open the loaded set, **Preview Update Set**
 4. Resolve anything the preview reports, then **Commit Update Set**
 
-453 entries will load: the application record, 2 tables, 32 dictionary fields, 10 ACLs with 26 role
+459 entries will load: the application record, 2 tables, 32 dictionary fields, 10 ACLs with 26 role
 grants, 4 roles, 8 script includes, 9 business rules, **5 Flow Designer flows with their internals
 bundled into the entry payload**, 2 custom Flow actions, the Service Portal with its 4 pages and 5
 widgets, **the ClaimEase theme and the `claimease-portal` stylesheet**, the claim form layout
 (1 Form Sections + 6 Form Layout + 1 List Layout entry), 2 relationships, 4 choice lists, the record
 producer and its 6 variables, 12 notifications, and the 13 configuration properties.
 
-> **Use v1.4.0, not `claimease-full-app.xml`.** The older file was assembled by
+> **Use v1.4.1, not `claimease-full-app.xml`.** The older file was assembled by
 > `tools/build_updateset.py` from per-table exports. Flow internals are not reachable that way —
 > `sys_hub_step_instance` and friends are not listed under a scope — so installing it produced an
 > application with **no approval automation at all**. v1.1.0 was produced by the platform's own
@@ -71,6 +71,28 @@ cross-instance move to need a nudge. The five flows are:
 - ClaimEase - Request Parallel Approval
 - ClaimEase - Request Finance Group Approval
 - ClaimEase - Record Approval Decision
+
+---
+
+## 2b. Import the portal header menu — **required**
+
+Repeat step 2 with `update-sets/claimease-portal-header-menu.xml`. One entry: the widget
+`ClaimEase - Header Menu`, a copy of the stock Header Menu that draws the count of waiting
+approvals on the My approvals tab.
+
+It is a separate file because it sits in the **Global** scope, and a scoped application set cannot
+carry a Global record. The scope is not a preference: a copy of this widget inside the ClaimEase
+scope renders the navigation but never runs its server script in the header context, so the count
+never appears. That was established by building it both ways.
+
+The navigation record (`ClaimEase navigation`, in the application set) points at this widget **by
+sys_id**, which is why the file pins `1996bf41476d171010b4cbb9316d4392` rather than letting the
+target mint a new one. Import the application set first, then this one; order does not matter to
+the loader, but it does to anyone reading the preview.
+
+If the navigation comes up with no tabs at all, this widget is missing or failed to commit. Point
+`sp_instance_menu` "ClaimEase navigation" back at the stock **Header Menu** widget to restore the
+navigation, then investigate; the badge is worth less than a working nav.
 
 ---
 

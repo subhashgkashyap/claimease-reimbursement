@@ -282,3 +282,81 @@ annotation appended after the closing quote, so slicing on the quote - not
 stripping non-base64 characters, which the annotation also contains - is what
 makes the reassembly exact. Both sizes matched to the character: 320,208
 base64 chars, 2,392,123 of XML, 456 records.
+
+---
+
+## The approvals count on the My approvals tab (v1.4.1)
+
+v1.4.0 drew the count as a second navigation tab, "Waiting on you", beside My
+approvals. Two tabs leading to the same place is one too many, so the count now
+sits on the My approvals tab itself and the second tab is gone.
+
+Four things about the Service Portal make that harder than it sounds, and all
+four were found by building it the wrong way first.
+
+### A scripted menu item vanishes when its count is zero
+
+The obvious route is to convert the My approvals item to `type: scripted` and
+return a count: the stock template already draws a badge for scripted items.
+But the stock template only renders that branch under `item.scriptedItems.count
+> 0`, and a scripted item with no count renders nothing at all - the tab
+disappears from the navigation entirely. That was confirmed on the instance,
+not inferred: after the conversion, a search of the rendered page found no My
+approvals link.
+
+A badge that removes the tab when there is nothing to do is worse than no
+badge. The scripted branch is therefore left alone, and the count is attached
+to the ordinary page item instead, as `item.ceWaiting`.
+
+### `sp_ng_template.id` is unique instance-wide
+
+The stock Header Menu widget draws each top-level item with
+`ng-include="'menuTemplate'"`. The natural move is to give the cloned widget
+its own copy of `menuTemplate` with the badge added.
+
+It cannot be done. Inserting `sp_ng_template` with `id` = `menuTemplate` fails
+with a 403 - `Error during insert of sp_ng_template (menuTemplate)` - while the
+same body under any other id inserts fine, and a trivial body under the id
+`menuTemplate` fails the same way. Template ids are a global namespace, and the
+stock `menuTemplate` is shared with every other portal on the instance.
+
+So the markup is inlined into the cloned widget's own `template` field instead.
+Sub-items still use the stock include; only the top-level item is inlined.
+
+### The widget must be in the Global scope
+
+A copy of the widget in the ClaimEase scope renders the navigation correctly
+and never runs its server script. No error in `syslog`, no difference after a
+cache flush, and a `data.ceDebug` marker added to the script could not be found
+on any Angular scope - the script simply does not execute in the header
+context. The same widget in the Global scope works immediately.
+
+Two theories were checked and discarded on the way: that the scoped widget
+could not read `sp_page` (it can - `canRead=true`, `found=true` from a scoped
+background script), and that the counting logic itself was wrong (a replica run
+in the ClaimEase scope returned the right number).
+
+This is why the widget ships as its own update set. A scoped application set
+cannot carry a Global record, and `sys_scope` cannot be set across scopes: both
+an insert with `sys_scope` set and a later PATCH of it were silently overridden
+by the session's scope.
+
+### Counting and listing must be one query
+
+The first version counted with a `GlideAggregate` and listed with a separate
+query that skipped approvals whose claim had been deleted. Five such orphans
+were on the instance from earlier test claims, three of them still `requested`,
+so one user's badge would have read **2** above an empty dropdown. Count and
+list now come from a single pass that skips an approval whose claim has gone.
+
+### Publishing v1.4.1: switch the application picker first
+
+`Publish to Update Set...` is not in Related Links when the application picker
+is on **Global** - the form shows "The ClaimEase application cannot be changed
+because Global is selected in your application picker" instead, and the link is
+simply absent. Switch the picker to ClaimEase (`PUT
+/api/now/ui/concoursepicker/application`) and reload before looking for it.
+
+The dialog has its own fields, `app_version` and `update_set_description`,
+which are not the form's `sys_app.version`. Setting the form field does nothing
+to the dialog.

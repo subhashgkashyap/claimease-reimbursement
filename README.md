@@ -56,7 +56,9 @@ src/                        Human-readable source, for review and diffs (48 file
   portal_widgets/           Service Portal widget script/client/template/css
   mail_scripts/
 update-sets/
-  claimease-app-v1.4.0.xml  456 entries: the whole scoped application, flows and portal  <- install this
+  claimease-app-v1.4.1.xml  459 entries: the whole scoped application, flows and portal  <- install this
+  claimease-portal-header-menu.xml  1 entry: the Global-scope nav widget     <- and this
+  claimease-app-v1.4.0.xml  456 entries: superseded by v1.4.1
   claimease-app-v1.3.1.xml  453 entries: superseded by v1.4.0
   claimease-app-v1.1.0.xml  429 entries: superseded - same app without the portal design
   claimease-full-app.xml    804 entries, no working flows; kept for provenance
