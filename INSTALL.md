@@ -1,10 +1,14 @@
 # Installing ClaimEase on a new instance
 
-> **Not yet tested end to end.** These update sets were generated from the source instance's own
-> unload XML and verified to be well-formed, with every payload round-tripping back to the correct
-> table, action and field set. They have **not** been imported into a target instance, because no
-> second instance was available. Treat the first install as a rehearsal on a throwaway PDI, and
-> **Preview before you Commit** — the preview is what will tell you if anything is missing.
+> **Install status.** The v1.0.0 set *was* imported, on dev395175, when the original instance was
+> lost. It committed 803 of 928 entries and skipped 125 — every one of them a `sys_hub_*` record —
+> leaving the application running with **no approval automation**. The flows had to be rebuilt by
+> hand.
+>
+> `claimease-app-v1.1.0.xml` replaces it and is packaged by the platform itself, so the flows
+> travel inside the entry payloads. Its contents are verified; **it has not yet been imported
+> anywhere**. Treat the first install as a rehearsal on a throwaway PDI, and **Preview before you
+> Commit** — a preview reporting `sys_hub_*` problems is the symptom that sank v1.0.0.
 
 Steps 4, 5 and 6 are not optional. They cover things that cannot be exported as application
 metadata, and skipping them leaves an application that looks installed but misbehaves — in step 4's
