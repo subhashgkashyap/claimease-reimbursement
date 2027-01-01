@@ -56,7 +56,8 @@ src/                        Human-readable source, for review and diffs (48 file
   portal_widgets/           Service Portal widget script/client/template/css
   mail_scripts/
 update-sets/
-  claimease-full-app.xml    804 entries: the whole scoped application
+  claimease-app-v1.1.0.xml  429 entries: the whole scoped application, flows included  <- install this
+  claimease-full-app.xml    804 entries, no working flows; kept for provenance
   claimease-global-rules.xml  2 entries: the global business rules
 tools/                      The export scripts, so this repo can be refreshed
 manifest.json               Per-table expected vs exported counts

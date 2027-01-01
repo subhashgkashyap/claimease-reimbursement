@@ -279,17 +279,20 @@ strips its `<date> - <user> (Comments)` header.
 - The native action logs `Journal field 'approval_history' is not valid in
   table 'x_2180676_claime_0_claim'`. Harmless; add the field to silence it.
 
-## NOT IN THIS REPOSITORY
+## Now in this repository
 
-The export and update set here predate the rebuild. They do **not** contain:
+`update-sets/claimease-app-v1.1.0.xml` (429 entries) was produced by the
+platform's own **Publish to Update Set** on dev395175 and contains all of it:
+the five flows with their steps bundled into each entry's payload, both new
+script includes, both custom actions, and the corrected business rules.
 
-- `ClaimEaseApprovalRouting` and `ClaimEaseApprovalDecision`
-- the actions `ClaimEase - Resolve Approval Routing` and
-  `ClaimEase - Apply Approval Decision`
-- any of the five flows, or the record trigger
+That matters because the earlier `claimease-full-app.xml` could not contain
+the flows. It was assembled from per-table unload XML, and flow internals —
+`sys_hub_step_instance`, `sys_hub_action_instance`, `sys_flow_record_trigger` —
+are not listed under a scope, so no scope-filtered export can reach them.
+A single Flow entry in v1.1.0 carries a 130 KB payload holding exactly what
+the per-table export could not see.
 
-A fresh instance built from this repository gets the application and the
-corrected business rules, but **no approval automation**. Re-export from
-dev395175 before relying on it, or link the app to source control from
-Studio, which is the supported path and the only one that captures flows
-properly.
+The lesson for any future move: package a scoped app with **Publish to Update
+Set**, or link it to source control from Studio. Do not hand-assemble an
+update set from table exports.
