@@ -5,28 +5,35 @@
 > leaving the application running with **no approval automation**. The flows had to be rebuilt by
 > hand.
 >
-> **Install `claimease-app-v1.4.3.xml`, with `claimease-global-rules.xml` and
+> **Install `claimease-app-v1.4.4.xml`, with `claimease-global-rules.xml` and
 > `claimease-portal-header-menu.xml` alongside it.** The application set is packaged by the
 > platform's own Publish to Update Set, so the flows travel inside the entry payloads. It has been
-> loaded back into dev395175 as a check: all **468 of 468** entries imported and linked, with the
-> five flows, the twelve notifications, the Claim Details mail script, the Raise Claim Events and
-> Reflect Approval Stage rules, the My approvals page and widget and the Portal hero all present by
-> name. The global file imported the same way, 3 of 3. Both test imports were deleted afterwards.
+> loaded back into dev395175 as a check: all **471 of 471** entries imported and linked, with the
+> five flows, the twelve notifications, the Claim Details mail script, the Raise Claim Events,
+> Reflect Approval Stage and Tidy Finished Stages rules, the My approvals page and widget and the
+> Portal hero all present by name, and tidyUnreachedStages confirmed inside the payloads of all
+> three records that use it. The global file imported the same way, 3 of 3. Both test imports were
+> deleted afterwards.
 >
 > **All three files are required.** The two companions hold Global-scope records, which cannot
 > travel inside a scoped application set - see steps 2b and 3.
->
-> What v1.4.3 adds: every notification now uses one design, a progress rail that reads the claim's
-> real approval state rather than a fixed picture of it, so a parallel-path claim, a rejection and
-> a duplicate each show what actually happened. See `docs/email-templates/APPLIED.md`.
 >
 > It also carries `ClaimEaseEventGuard`, a Global script include. The scope cannot read `sysevent`
 > - a scoped query returns zero rows with `canRead()` true - and without that read an employee is
 > thanked twice for one claim. **If you skip `claimease-global-rules.xml`, the application still
 > works but sends duplicate acknowledgements**, and writes a warning to the log saying so.
 >
-> Earlier versions, for context: v1.4.2 put the waiting-approval count on the My approvals tab;
-> v1.3.1 stopped the claim page reporting "Not requested yet" for the second after submission.
+> What v1.4.4 adds: a claim that finishes before every stage has been asked no longer leaves the
+> skipped stage reading "Requested" for ever. On the parallel path, under the threshold, the manager
+> and Finance are asked at the same time, so a manager rejection ends the claim while two Finance
+> approvals are still live. The flow withdrew those approvals correctly, but the claim's own
+> finance_approval field was never corrected - so a rejected claim showed "Finance review - waiting
+> now" on the portal and in its email. Both stage fields also gain a **Not required** choice, which
+> is what such a stage now reads.
+>
+> Earlier versions, for context: v1.4.3 put every notification on one design; v1.4.2 put the
+> waiting-approval count on the My approvals tab; v1.3.1 stopped the claim page reporting
+> "Not requested yet" for the second after submission.
 
 Steps 4, 5 and 6 are not optional. They cover things that cannot be exported as application
 metadata, and skipping them leaves an application that looks installed but misbehaves — in step 4's
@@ -46,7 +53,7 @@ case, silently.
 ## 2. Import the application
 
 1. **System Update Sets → Retrieved Update Sets**
-2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.3.xml`**
+2. **Import Update Set from XML**, upload **`update-sets/claimease-app-v1.4.4.xml`**
 3. Open the loaded set, **Preview Update Set**
 4. Resolve anything the preview reports, then **Commit Update Set**
 
@@ -57,7 +64,7 @@ widgets, **the ClaimEase theme and the `claimease-portal` stylesheet**, the clai
 (1 Form Sections + 6 Form Layout + 1 List Layout entry), 2 relationships, 4 choice lists, the record
 producer and its 6 variables, 12 notifications, and the 13 configuration properties.
 
-> **Use v1.4.3, not `claimease-full-app.xml`.** The older file was assembled by
+> **Use v1.4.4, not `claimease-full-app.xml`.** The older file was assembled by
 > `tools/build_updateset.py` from per-table exports. Flow internals are not reachable that way —
 > `sys_hub_step_instance` and friends are not listed under a scope — so installing it produced an
 > application with **no approval automation at all**. v1.1.0 was produced by the platform's own

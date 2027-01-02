@@ -24,9 +24,27 @@
  *     changed nothing, and "Manager Approved" / "Finance Approved" / "Claim
  *     Fully Approved" were never sent. Do not widen stageField again without
  *     moving those notifications onto events.
- *   - It never touches a claim in a terminal state, and never writes a
- *     terminal approval_status.
+ *   - It never writes a terminal approval_status, and on a finished claim it
+ *     does only one thing: see TIDYING UP below.
  *   - It never writes decision_by, decision_on or comments.
+ *
+ * TIDYING UP A STAGE THAT WAS NEVER REACHED
+ *
+ * When a claim finishes before every stage has been asked, the stage that was
+ * skipped is left reading "requested" for ever. On the parallel path the
+ * manager and Finance are asked at the same time, so a manager rejection ends
+ * the claim while two Finance approvals are still outstanding. The flow
+ * withdraws those approvals correctly - they end up not_required - but nothing
+ * wrote that back, so CLM0001146 sat at Rejected with finance_approval still
+ * reading Requested. The portal drew "Finance review - waiting now" under a
+ * dead claim, and the email rail said the same.
+ *
+ * So on a finished claim this rule hands over to
+ * ClaimEaseApprovalDecision.tidyUnreachedStages, which corrects a stage that
+ * still claims to be waiting when nothing is waiting on it. That method is
+ * also called from an async rule on the claim, because the withdrawal and the
+ * rejection land in either order - read its comment before changing either
+ * caller. It never revives a claim and never touches approval_status.
  *
  * The update runs with setWorkflow(false). It has to: Protect Approval Fields
  * allows manager_approval only to the recorded manager or an admin, and this
@@ -65,6 +83,14 @@
 
     var status = claim.getValue('approval_status') + '';
     if (TERMINAL[status]) {
+        // draft is in TERMINAL but is not finished: a claim returned to draft
+        // has its stages reset to not_requested by the receipt rule, and
+        // writing not_required over that would be wrong.
+        // The withdrawal of a skipped stage's approvals and the claim's own
+        // rejection land in either order, so the same tidy-up is called from
+        // here and from an async rule on the claim: whichever happens last
+        // does the work. See ClaimEaseApprovalDecision.tidyUnreachedStages.
+        ClaimEaseApprovalDecision.tidyUnreachedStages(claim);
         return;
     }
 

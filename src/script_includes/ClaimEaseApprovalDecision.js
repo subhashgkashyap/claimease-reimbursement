@@ -147,6 +147,97 @@ var ClaimEaseApprovalDecision = (function () {
             return result
         },
 
+        /**
+         * Corrects a stage that still reads "requested" on a claim that has
+         * finished, once nothing is waiting on that stage any more.
+         *
+         * WHY THIS IS NEEDED
+         *
+         * On the parallel path the manager and Finance are asked at the same
+         * time, so a manager rejection ends the claim while two Finance
+         * approvals are still outstanding. The flow withdraws those approvals
+         * correctly - they end up not_required - but nothing wrote that back
+         * to the claim, so CLM0001146 and CLM0001148 both sat at Rejected with
+         * finance_approval still reading Requested. The portal drew
+         * "Finance review - waiting now" under a dead claim and the email rail
+         * said the same.
+         *
+         * WHY IT IS CALLED FROM TWO PLACES
+         *
+         * The withdrawal and the claim's own rejection land in either order,
+         * and measurement says the withdrawal usually comes first: on
+         * CLM0001148 the Finance rows went to not_required in the same second
+         * as the rejection, while the claim was still pending, so the
+         * approval-side rule saw a live claim and did nothing - and nothing
+         * touched an approval again afterwards. Calling this from both the
+         * approval side and an async rule on the claim means whichever of the
+         * two happens LAST does the work. Neither call alone is enough; do not
+         * remove one as a duplicate.
+         *
+         * It writes only not_required, only over "requested", and only once
+         * every approval for that stage has stopped being outstanding - a
+         * claim that somehow finishes with a live approval on it keeps saying
+         * so, which is a fault worth seeing rather than hiding.
+         *
+         * The update is suppressed with setWorkflow(false), as everywhere else
+         * that writes a stage field: Protect Approval Fields admits only the
+         * recorded manager or an admin, and this runs in the session of
+         * whoever acted last. Nothing is granted by it - the values come from
+         * approval records the platform itself created.
+         *
+         * @param claimRef sys_id or GlideRecord of the claim
+         * @return array of the stage fields corrected
+         */
+        tidyUnreachedStages: function (claimRef) {
+            var CLAIMS = 'x_2180676_claime_0_claim'
+            var FINISHED = { approved: 1, rejected: 1, cancelled: 1, duplicate: 1 }
+
+            var claim = claimRef
+            if (!claimRef || typeof claimRef.getUniqueValue !== 'function') {
+                claim = new GlideRecord(CLAIMS)
+                if (!claim.get(_sysId(claimRef))) { return [] }
+            }
+            // draft is not "finished": a claim returned to draft has its
+            // stages reset to not_requested by the receipt rule, and
+            // not_required written over that would be wrong.
+            if (!FINISHED[claim.getValue('approval_status') + '']) { return [] }
+
+            var managerRef = claim.getValue('manager') + ''
+            var outstanding = { manager_approval: false, finance_approval: false }
+            var seen = { manager_approval: false, finance_approval: false }
+
+            var rows = new GlideRecord('sysapproval_approver')
+            rows.addQuery('source_table', CLAIMS)
+            rows.addQuery('document_id', claim.getUniqueValue())
+            rows.query()
+            while (rows.next()) {
+                var who = rows.getValue('approver') + ''
+                var field = managerRef && who === managerRef ? 'manager_approval' : 'finance_approval'
+                seen[field] = true
+                var st = rows.getValue('state') + ''
+                if (st === 'requested' || st === 'not requested') { outstanding[field] = true }
+            }
+
+            var corrected = []
+            for (var f in outstanding) {
+                if (!outstanding.hasOwnProperty(f)) { continue }
+                if (!seen[f] || outstanding[f]) { continue }
+                if ((claim.getValue(f) + '') !== 'requested') { continue }
+                claim.setValue(f, 'not_required')
+                corrected.push(f)
+            }
+            if (!corrected.length) { return [] }
+
+            claim.setWorkflow(false)
+            claim.update()
+            gs.info(
+                '[ClaimEase] ' + claim.getValue('number') + ' finished as ' +
+                    claim.getValue('approval_status') + '; ' + corrected.join(' and ') +
+                    ' marked not required - nothing was left waiting on that stage.'
+            )
+            return corrected
+        },
+
         type: 'ClaimEaseApprovalDecision',
     }
 })()

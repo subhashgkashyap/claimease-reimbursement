@@ -296,3 +296,56 @@ the per-table export could not see.
 The lesson for any future move: package a scoped app with **Publish to Update
 Set**, or link it to source control from Studio. Do not hand-assemble an
 update set from table exports.
+
+
+---
+
+## The parallel path, and why a stage is tidied from two places
+
+On the parallel path — below the threshold — the manager and Finance are asked at the same time.
+That means a claim can finish while a stage it never reached is still marked as waiting.
+
+**What was wrong.** A manager rejection ends the claim. The flow withdraws the outstanding Finance
+approvals correctly (they become `not_required`), but nothing wrote that back to the claim, so
+`finance_approval` stayed at `requested` for ever. CLM0001146 and CLM0001148 both sat at Rejected
+while the portal drew "Finance review — waiting now" beneath them, and the email rail agreed.
+
+**What the fix is.** `ClaimEaseApprovalDecision.tidyUnreachedStages` writes `not_required` over a
+stage that still claims to be waiting, but only once every approval for that stage has stopped
+being outstanding. A claim that somehow finishes with a live approval on it keeps saying so.
+
+**Why two callers.** The withdrawal of the approvals and the claim's own rejection land in either
+order. Measured on CLM0001148: the Finance rows went to `not_required` in the same second as the
+rejection, *while the claim was still pending* — so `Reflect Approval Stage`, which fires on the
+approval record, correctly saw a live claim and did nothing, and no approval was ever touched
+again. `Tidy Finished Stages`, an async rule on the claim, is the other half. Whichever of the two
+happens last does the work. **Neither is redundant**; removing one reopens the defect in one of the
+two orderings.
+
+### Three traps this cost, all worth knowing
+
+**`ClaimEaseApprovalDecision` is not a constructor.** It is an object returned by an IIFE, not a
+`Class.create` prototype. `new ClaimEaseApprovalDecision()` throws *"[object Object] is not a
+function"* — and from an async rule that failure is silent at the point of the decision, surfacing
+only in the error log. Call it directly.
+
+**A no-op update fires no rules.** Setting only a journal field (`comments`) changes nothing, so
+the update is skipped and the business rule never runs. Testing a rule that way proves nothing; set
+a real field.
+
+**Deleting a retrieved update set needs the global scope.** `sys_remote_update_set` and
+`sys_update_xml` are global tables. From a scoped background script the deletes are silently
+ignored — and a query in the same transaction still reports them gone, so the script cheerfully
+reports success. Three test imports survived two rounds of "cleanup" that way. Verify in a separate
+request, and run the delete with `sys_scope: 'global'`.
+
+### The choice that was missing
+
+Neither `manager_approval` nor `finance_approval` had a `not_required` choice, so the value
+displayed raw. The mail script already handled `not_required` — only the choice list was missing.
+Both fields now carry **Not required**.
+
+Choices travel in a scoped update set as a grouped **Choice list** entry named
+`sys_choice_<table>_<element>`, not as individual `Choice` records, and the individual rows carry
+no `sys_scope`. Checking for the choice's own sys_id in the entry list finds nothing and looks like
+a packaging failure; check the Choice list entry's payload instead.
